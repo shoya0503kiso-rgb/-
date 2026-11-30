@@ -70,7 +70,7 @@ npm run lint
 
 シフト管理くんと同じリポジトリに入っているので、**Vercel で新しいプロジェクトを作り、Root Directory を `mochimochi` にします。**
 
-1. Neon で新しいデータベース（またはプロジェクト）を作り、「Connection pooling: ON」の接続文字列をコピー
+1. Neon で新しいデータベース（またはプロジェクト）を作り、「Connection pooling: ON」の接続文字列をコピー（Vercel の「Storage → Neon」で作れば `DATABASE_URL` は自動で入る）
 2. Vercel → Add New → Project → このリポジトリ → **Root Directory: `mochimochi`**
 3. 環境変数
 
@@ -78,11 +78,12 @@ npm run lint
    |---|---|
    | `DATABASE_URL` | Neon の接続文字列（そのまま貼ればOK） |
    | `SESSION_SECRET` | 32文字以上のランダム文字列（`openssl rand -base64 48`）。**チェックインQR・宝くじの当選番号の元にもなるので漏らさない**。変えると、まだ結果を見ていない宝くじの当選番号も変わるので、変えるのは宝くじの抽選結果がみんなに行き渡ってから |
-   | `APP_BASE_URL` | 公開URL（例 `https://mochimochi.vercel.app`）。QRの読み取り先になります |
+   | `APP_BASE_URL` | 公開URL（例 `https://mochimochi.vercel.app`）。QRの読み取り先になります。**Vercel なら入れなくてよい**（Vercel の本番URLを自動で使う。独自ドメインにしたときだけ入れる） |
    | `SETUP_TOKEN` | 最初のスタッフを作るときのキー（16文字以上） |
    | `NEXT_PUBLIC_LIFF_ID` / `LINE_LOGIN_CHANNEL_ID` | 公式LINE を作ってから（下記） |
 
-4. デプロイ（ビルド時にテーブルが自動で作られます）
+4. デプロイ（**本番の公開のときだけ**、ビルド時にテーブルが自動で作られ・合わせられます。プレビューの公開では変えません。本番なのに `DATABASE_URL` が無いとビルドを止めます）
+   - Vercel の Settings → Functions → Function Region をデータベースと同じ地域（Neon をシンガポールに作ったら `sin1`）にすると速い
 5. `https://<URL>/setup` で最初のスタッフ（店長）を作成
 6. 管理画面「設定 → 見た目」でロゴ・店名を差し替え
 7. 店内タブレットで管理画面「来店QR」の「タブレットに表示する」URLを開き、ホーム画面に追加

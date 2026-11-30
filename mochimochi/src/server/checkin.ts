@@ -25,7 +25,9 @@ function sameCode(a: string, b: string) {
 export function checkinUrl(code: string) {
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
   if (liffId) return `https://liff.line.me/${liffId}/checkin?c=${code}`;
-  const base = (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  // APP_BASE_URL がなければ、Vercel が教えてくれる本番のURLを使う
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const base = (process.env.APP_BASE_URL || (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/$/, "");
   return `${base}/checkin?c=${code}`;
 }
 
