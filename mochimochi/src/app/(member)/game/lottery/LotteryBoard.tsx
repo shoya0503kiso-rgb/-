@@ -420,7 +420,7 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
           setLine("あれれ…");
         } else if (n === 3) {
           setLine("下3桁そろった券がある！ プラチナ確定…あと1枚！");
-          setTimeout(() => sfx.doki(), 250);
+          setTimeout(() => !skip.current && alive.current && sfx.doki(), 250);
         } else {
           setLine(n === 1 ? "1の位、そろった券があるよ！" : "まだ当たるかも…！");
         }
