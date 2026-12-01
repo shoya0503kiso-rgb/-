@@ -2,9 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Alert, Button, Card, Field, Input } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, inputClass } from "@/components/ui";
+import { MOCHI_VOICES, playMochi, type MochiVoice } from "@/lib/mochi-voice";
 import { slotReturnRate } from "@/lib/slot";
 import { saveAssetAction, saveBrandAction, saveNumbersAction, savePlacePointsAction, saveRanksAction } from "./actions";
+
+/** 管理画面の「▶ 試す」で使う、音を出す箱 */
+let previewCtx: AudioContext | undefined;
 
 type Res = { ok: true; message?: string } | { ok: false; error: string };
 type Numbers = {
@@ -15,6 +19,7 @@ type Numbers = {
   mochiWinOdds: number;
   mochiWinPoints: number;
   mochiDailyWinLimit: number;
+  mochiVoice: string;
   slotEnabled: boolean;
   slotCost: number;
   slotDailyLimit: number;
@@ -198,6 +203,7 @@ function NumbersForm({ numbers: n, lineEnabled }: { numbers: Numbers; lineEnable
               mochiWinOdds: num("mochiWinOdds"),
               mochiWinPoints: num("mochiWinPoints"),
               mochiDailyWinLimit: num("mochiDailyWinLimit"),
+              mochiVoice: f.get("mochiVoice"),
               slotEnabled: f.get("slotEnabled") === "on",
               slotCost: num("slotCost"),
               slotDailyLimit: num("slotDailyLimit"),
@@ -231,6 +237,32 @@ function NumbersForm({ numbers: n, lineEnabled }: { numbers: Numbers; lineEnable
           <NumField name="mochiWinOdds" label="起きる確率 1 / ◯" value={n.mochiWinOdds} hint={`1回なでるごとに 1/${n.mochiWinOdds.toLocaleString()} で起きる`} />
           <NumField name="mochiWinPoints" label="起きたときのポイント" value={n.mochiWinPoints} />
           <NumField name="mochiDailyWinLimit" label="1日に起きる上限（回）" value={n.mochiDailyWinLimit} hint="上限まで起きたら、その日はもう起きません" />
+          <Field label="なでたときの音" hint="「見た目」で音声ファイルを入れた場合は、そちらが鳴ります">
+            <div className="flex gap-2">
+              <select name="mochiVoice" defaultValue={n.mochiVoice} className={inputClass}>
+                {MOCHI_VOICES.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="shrink-0 rounded-lg px-3 text-sm font-bold text-rose-700 ring-1 ring-rose-200"
+                onClick={(e) => {
+                  const sel = e.currentTarget.parentElement?.querySelector("select");
+                  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+                  if (!sel || !AC) return;
+                  // 音を出す箱は1つを使い回す（押すたびに作ると、そのうち音が出なくなるため）
+                  previewCtx ??= new AC();
+                  if (previewCtx.state === "suspended") void previewCtx.resume();
+                  playMochi(previewCtx, 0, sel.value as MochiVoice);
+                }}
+              >
+                ▶ 試す
+              </button>
+            </div>
+          </Field>
         </Section>
         <Section title="スロット（ポイントで回す）">
           <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-4">

@@ -43,27 +43,18 @@ function whenText(iso: string) {
 }
 
 /** 4桁の番号。match は下から何桁が当たりと同じか（光らせる） */
-function Digits({ number, match = 0, rolling = false, size = "md" }: { number: string; match?: number; rolling?: boolean; size?: "md" | "lg" }) {
-  const [shown, setShown] = useState(number);
-  useEffect(() => {
-    if (!rolling) {
-      setShown(number);
-      return;
-    }
-    const iv = setInterval(() => setShown(String(Math.floor(Math.random() * 10000)).padStart(4, "0")), 60);
-    return () => clearInterval(iv);
-  }, [rolling, number]);
+function Digits({ number, match = 0, size = "md" }: { number: string; match?: number; size?: "md" | "lg" }) {
   return (
     <div className="flex gap-1">
-      {shown.split("").map((d, i) => {
-        const hit = !rolling && i >= 4 - match;
+      {number.split("").map((d, i) => {
+        const hit = i >= 4 - match;
         return (
           <span
             key={i}
             className={cx(
-              "flex items-center justify-center rounded-lg font-mono font-black tabular-nums shadow-inner",
+              "flex items-center justify-center rounded-lg font-mono font-black tabular-nums shadow-inner transition-colors duration-300",
               size === "lg" ? "h-14 w-11 text-4xl" : "h-9 w-7 text-xl",
-              hit ? "bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 ring-2 ring-amber-200" : "bg-white text-rose-600 ring-1 ring-rose-200",
+              hit ? "lot-hit bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 ring-2 ring-amber-200" : "bg-white text-rose-600 ring-1 ring-rose-200",
             )}
           >
             {d}
@@ -87,16 +78,32 @@ function PassBadge({ pass }: { pass: Pass }) {
   );
 }
 
-function Ticket({ number, sub, match = 0, pass, fresh, done }: { number: string; sub: string; match?: number; pass?: Pass | null; fresh?: boolean; done?: boolean }) {
-  const [rolling, setRolling] = useState(!!fresh);
-  useEffect(() => {
-    if (!fresh) return;
-    const t = setTimeout(() => setRolling(false), 700);
-    return () => clearTimeout(t);
-  }, [fresh]);
+function Ticket({
+  number,
+  sub,
+  match = 0,
+  pass,
+  fresh,
+  done,
+  out,
+}: {
+  number: string;
+  sub: string;
+  match?: number;
+  pass?: Pass | null;
+  fresh?: boolean;
+  done?: boolean;
+  /** 発表中に、もう当たらないとわかった券（うすくする） */
+  out?: boolean;
+}) {
   return (
     <div
-      className={cx("lottery-ticket relative flex items-center gap-3 px-5 py-3", fresh && "fx-chant", pass && "drop-shadow-[0_0_10px_rgba(251,191,36,.8)]")}
+      className={cx(
+        "lottery-ticket relative flex items-center gap-3 overflow-hidden px-5 py-3 transition-opacity duration-500",
+        fresh && "lot-print",
+        pass && "lot-gold drop-shadow-[0_0_10px_rgba(251,191,36,.8)]",
+        out && "opacity-45",
+      )}
       style={{ "--tk": pass ? "#fef3c7" : "#fff1f3" } as CSSProperties}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -104,11 +111,21 @@ function Ticket({ number, sub, match = 0, pass, fresh, done }: { number: string;
       <div className="min-w-0 flex-1 border-l-2 border-dashed border-rose-200 pl-3">
         <div className="truncate text-[10px] font-bold tracking-widest text-rose-400">TRUMP★CHAN LOTTERY</div>
         <div className="mt-1">
-          <Digits number={number} match={match} rolling={rolling} />
+          <Digits number={number} match={match} />
         </div>
         <div className="mt-1 text-[11px] text-slate-500">{sub}</div>
       </div>
-      {done && <div className="shrink-0">{pass ? <PassBadge pass={pass} /> : <span className="inline-block -rotate-12 rounded-lg px-2 py-1 text-sm font-black text-slate-400 ring-1 ring-slate-300">はずれ</span>}</div>}
+      {done && (
+        <div className="shrink-0">
+          {pass ? (
+            <span className="fx-stamp inline-block">
+              <PassBadge pass={pass} />
+            </span>
+          ) : (
+            <span className="inline-block -rotate-12 rounded-lg px-2 py-1 text-sm font-black text-slate-400 ring-1 ring-slate-300">はずれ</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -154,7 +171,8 @@ export function LotteryBoard({ view, pointName, characterName }: { view: View; p
       setMsg(res ? res.error : "通信できませんでした。開き直してね");
       return;
     }
-    sfx.coin();
+    sfx.paper();
+    setTimeout(() => sfx.coin(), 180);
     setPoints((p) => p - view.price);
     setTickets((t) => [...res.data!.map((x) => ({ ...x, fresh: true })), ...t.map((x) => ({ ...x, fresh: false }))]);
     setLine(`${number} だね！ 当たりますように♡`);
@@ -330,18 +348,62 @@ function Waiting({ draw, characterName }: { draw: Draw; characterName: string })
 
 const SEEN_KEY = "mm-lottery-seen";
 
-/** いちばん新しい発表（一度見たら次からは結果だけ出す） */
+/** カードをめくった瞬間のきらきら（ハートと星がはじける） */
+function Sparks() {
+  const bits = ["♥", "✦", "♥", "✧", "✦", "♥", "✧", "✦"];
+  return (
+    <span className="pointer-events-none absolute inset-0 z-10" aria-hidden>
+      {bits.map((b, k) => {
+        const a = (k / bits.length) * Math.PI * 2;
+        return (
+          <span
+            key={k}
+            className="lot-spark absolute top-1/2 left-1/2 text-sm"
+            style={{ "--x": `${Math.cos(a) * 42}px`, "--y": `${Math.sin(a) * 42}px`, color: k % 2 ? "#f59e0b" : "#ec4899" } as CSSProperties}
+          >
+            {b}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** 下の桁から何桁そろっているか（revealed 桁まで見る） */
+function matchedFromRight(ticket: string, winning: string, revealed: number) {
+  let m = 0;
+  for (let i = 1; i <= revealed; i++) {
+    if (ticket[4 - i] === winning[4 - i]) m = i;
+    else break;
+  }
+  return m;
+}
+
+/**
+ * いちばん新しい発表。とらんぷちゃんが、当選番号のカードを「下の桁から」1枚ずつめくる。
+ * めくるたびに、自分の券のそろった桁が光り、もう当たらない券はうすくなる（数字をちらちら回すのはやめた）。
+ * 一度見たら次からは結果だけ出す。途中で「すぐ見る」もできる
+ */
 function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: ReturnType<typeof useSfx>; reduced: boolean; characterName: string }) {
-  const [stage, setStage] = useState<"ready" | "rolling" | "shown">("ready");
-  const [revealedDigits, setRevealedDigits] = useState(0);
+  const [stage, setStage] = useState<"ready" | "opening" | "shown">("ready");
+  /** めくったカードの枚数（右から） */
+  const [opened, setOpened] = useState(0);
+  const [line, setLine] = useState(`${characterName}が、当選番号のカードをめくるよ`);
   const [party, setParty] = useState(0);
+  /** 演出：ドラムロール中・リーチ中・めくった瞬間のきらきら・最後のフラッシュ */
+  const [drum, setDrum] = useState(false);
+  const [reach, setReach] = useState(false);
+  const reachRef = useRef(false);
+  const [spark, setSpark] = useState<{ i: number; n: number } | null>(null);
+  const [flash, setFlash] = useState(0);
   const alive = useRef(true);
+  const skip = useRef(false);
   const winning = draw.winning ?? "????";
   useEffect(() => {
     try {
       if (localStorage.getItem(SEEN_KEY) === draw.date) {
         setStage("shown");
-        setRevealedDigits(4);
+        setOpened(4);
       }
     } catch {}
     return () => {
@@ -349,108 +411,176 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
     };
   }, [draw.date]);
   const best: Pass | null = draw.tickets.some((t) => t.pass === "VIP") ? "VIP" : draw.tickets.some((t) => t.pass === "PLATINUM") ? "PLATINUM" : null;
+  const stillIn = (n: number) => draw.tickets.filter((t) => matchedFromRight(t.number, winning, n) === n).length;
 
-  async function reveal() {
-    sfx.unlock();
-    setStage("rolling");
-    for (let i = 1; i <= 4; i++) {
-      for (let k = 0; k < (reduced ? 1 : 6); k++) {
-        sfx.tick();
-        await wait(reduced ? 60 : 110);
-      }
-      if (!alive.current) return;
-      setRevealedDigits(i);
-      sfx.clack();
-      await wait(reduced ? 100 : 380);
-    }
+  function finish() {
+    setDrum(false);
+    setReach(false);
+    reachRef.current = false;
+    setOpened(4);
     setStage("shown");
     try {
       localStorage.setItem(SEEN_KEY, draw.date);
     } catch {}
     if (best) {
-      sfx.fanfare();
-      setTimeout(() => sfx.coin(), 600);
+      sfx.kira();
+      setTimeout(() => alive.current && sfx.yatta(), 450);
+      setLine(best === "VIP" ? "4桁ぜんぶ！ VIPパスだよ！" : "下3桁そろった！ プラチナパスだよ！");
       if (!reduced) setParty((p) => p + 1);
     } else {
-      sfx.lose();
+      sfx.powan();
+      setLine("ざんねん…また明日も来てね♡");
     }
   }
 
+  async function reveal() {
+    sfx.unlock();
+    skip.current = false;
+    setStage("opening");
+    setLine("ドキドキ…いくよ…！");
+    // カードがふるえて、ドラムロール
+    if (!reduced) {
+      setDrum(true);
+      sfx.drum(1.3);
+      await wait(1400);
+      setDrum(false);
+    }
+    for (let n = 1; n <= 4; n++) {
+      // 「すぐ結果を見る」を押したら、そちらで結果を出しているので、ここでは何もしない
+      if (!alive.current || skip.current) return;
+      // 最後の1枚がリーチ中なら、ためてからめくる
+      if (n === 4 && reachRef.current && !reduced) {
+        sfx.doki();
+        await wait(700);
+        if (!alive.current || skip.current) return;
+        setFlash((f) => f + 1);
+      }
+      setOpened(n);
+      setSpark({ i: 4 - n, n });
+      sfx.pon(n - 1);
+      const left = stillIn(n);
+      // めくった結果で、とらんぷちゃんのひとこと
+      if (n < 4) {
+        if (left === 0) {
+          setLine("あれれ…");
+        } else if (n === 3) {
+          setLine("下3桁そろった券がある！ プラチナ確定…あと1枚！");
+          setReach(true);
+          reachRef.current = true;
+          setTimeout(() => !skip.current && alive.current && sfx.doki(), 250);
+        } else {
+          setLine(n === 1 ? "1の位、そろった券があるよ！" : "まだ当たるかも…！");
+        }
+      }
+      // 当たりの望みがある間は少しためる。望みがなくなったら、さっさと進める
+      await wait(reduced ? 80 : left > 0 ? (n === 3 ? 1900 : 900) : 450);
+    }
+    if (alive.current && !skip.current) finish();
+  }
+
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-amber-50 via-white to-pink-50 p-4 shadow-sm ring-2 ring-amber-200">
+    <section className={cx("relative overflow-hidden rounded-3xl bg-gradient-to-b from-amber-50 via-white to-pink-50 p-4 shadow-sm ring-2 ring-amber-200", reach && "lot-dim")}>
+      {/* リーチのカットイン */}
+      {reach && !reduced && (
+        <div className="slot-cutin pointer-events-none absolute inset-x-0 top-[38%] z-20 flex justify-center">
+          <div className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-rose-500 px-4 py-2 shadow-[0_0_0_4px_#fff,0_8px_20px_rgba(0,0,0,.25)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={IMG.trumpAwake} alt="" className="h-11 w-11 rounded-full ring-2 ring-amber-300" />
+            <b className="text-xl font-black whitespace-nowrap text-white italic drop-shadow-[0_2px_0_#831843]">リーチ！ あと1枚…！</b>
+          </div>
+        </div>
+      )}
+      {flash > 0 && <div key={`flash-${flash}`} className="fx-flash pointer-events-none absolute inset-0 z-30 bg-white" />}
       <h2 className="text-center font-black text-amber-700">🎉 {formatDate(draw.date)}購入分の発表</h2>
-      <div className="mt-3 flex items-center justify-center gap-3">
+
+      <div className="mt-3 flex items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={stage === "shown" ? (best ? IMG.trumpAwake : IMG.trumpDrowsy) : IMG.trumpSleep}
+          src={stage === "ready" ? IMG.trumpSleep : stage === "opening" ? IMG.trumpDrowsy : best ? IMG.trumpAwake : IMG.trumpDrowsy}
           alt={characterName}
-          className={cx("h-16 w-16 shrink-0 rounded-full object-cover shadow ring-4 ring-white", stage === "shown" && best && "fx-hop")}
+          className={cx("h-14 w-14 shrink-0 rounded-full object-cover shadow ring-4 ring-white", stage === "shown" && best && "fx-hop")}
         />
-        <div className="text-center">
-          <div className="text-[11px] font-bold text-slate-500">当選番号</div>
-          {stage === "ready" ? (
-            <div className="font-mono text-4xl font-black tracking-widest text-slate-300">????</div>
-          ) : (
-            <div className="flex gap-1">
-              {winning.split("").map((d, i) => (
-                <span
-                  key={i}
-                  className={cx(
-                    "flex h-14 w-11 items-center justify-center rounded-lg bg-white font-mono text-4xl font-black tabular-nums shadow ring-2",
-                    i < revealedDigits ? "fx-chant text-rose-600 ring-rose-300" : "ring-slate-200",
-                  )}
-                >
-                  {i < revealedDigits ? d : <RollingDigit />}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
+        <p key={line} className="fx-rise min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-white px-3 py-2 text-sm font-bold text-rose-600 shadow-sm ring-1 ring-rose-100">
+          {line}
+        </p>
       </div>
 
-      {stage === "ready" ? (
+      {/* 当選番号のカード（下の桁からめくる） */}
+      <div className="mt-4 text-center text-[11px] font-bold text-slate-500">当選番号</div>
+      <div className="relative mt-1 flex justify-center gap-2" style={{ perspective: "600px" }}>
+        {winning.split("").map((d, i) => {
+          const open = i >= 4 - opened;
+          return (
+            <div
+              key={i}
+              className={cx("lot-card h-16 w-12", open && "is-open", reduced && "no-motion", drum && "lot-wobble", reach && i === 0 && !open && "lot-reach")}
+              style={{ "--d": `${i * 0.07}s` } as CSSProperties}
+            >
+              {spark && spark.i === i && !reduced && <Sparks key={spark.n} />}
+              <div className="lot-face lot-back" aria-hidden={open}>
+                ♥
+              </div>
+              <div className={cx("lot-face lot-front", stage === "shown" && best && i >= (best === "VIP" ? 0 : 1) && "lot-front-win")} aria-hidden={!open}>
+                {d}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex justify-center gap-2 text-[9px] font-bold text-slate-400">
+        {["千", "百", "十", "一"].map((k) => (
+          <span key={k} className="w-12 text-center">
+            {k}の位
+          </span>
+        ))}
+      </div>
+
+      {stage === "ready" && (
         <button
           onClick={reveal}
-          className="fx-chant mt-4 w-full rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 py-4 text-lg font-black text-amber-950 shadow-[0_6px_0_#b45309] active:translate-y-1 active:shadow-[0_2px_0_#b45309]"
+          className="mt-4 w-full rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 py-4 text-lg font-black text-amber-950 shadow-[0_6px_0_#b45309] active:translate-y-1 active:shadow-[0_2px_0_#b45309]"
         >
-          {characterName}に発表してもらう！
+          {characterName}にめくってもらう！
         </button>
-      ) : (
-        stage === "shown" && (
-          <div className="fx-rise mt-3 text-center">
-            {best ? (
-              <>
-                <div className="text-lg font-black text-amber-600">おめでとう！</div>
-                <div className="mt-1 text-3xl font-black">
-                  <PassBadge pass={best} />
-                </div>
-                <div className="mt-2 text-xs font-bold text-slate-500">お店でスタッフに見せてね</div>
-              </>
-            ) : (
-              <span className="text-lg font-black text-slate-500">ざんねん…また挑戦してね！</span>
-            )}
-          </div>
-        )
       )}
-
-      {stage === "shown" && (
-        <div className="mt-3 space-y-2">
-          {draw.tickets.map((t) => (
-            <Ticket key={t.id} number={t.number} sub={`${formatDate(draw.date)}に購入`} match={t.rank ? 5 - t.rank : 0} pass={t.pass} done />
-          ))}
+      {stage === "opening" && (
+        <button
+          onClick={() => {
+            skip.current = true;
+            finish();
+          }}
+          className="mx-auto mt-3 block rounded-full px-4 py-1 text-xs font-bold text-slate-500 ring-1 ring-slate-300"
+        >
+          すぐ結果を見る
+        </button>
+      )}
+      {stage === "shown" && best && (
+        <div className="fx-rise mt-3 text-center">
+          <div className="text-lg font-black text-amber-600">おめでとう！</div>
+          <div className="fx-slam mt-1 text-4xl font-black tracking-tight text-amber-500 drop-shadow-[0_3px_0_#92400e]">{best === "VIP" ? "VIP!!" : "PLATINUM!!"}</div>
+          <div className="relative mt-2 inline-block text-3xl font-black">
+            {!reduced && <span className="lot-rays" aria-hidden />}
+            <span className="fx-stamp relative inline-block">
+              <PassBadge pass={best} />
+            </span>
+          </div>
+          <div className="mt-2 text-xs font-bold text-slate-500">お店でスタッフに見せてね</div>
         </div>
       )}
-      {party > 0 && <Confetti key={party} gold count={110} />}
+
+      {/* 自分の券：めくるたびに、そろった桁が光る */}
+      {stage !== "ready" && (
+        <div className="mt-4 space-y-2">
+          {draw.tickets.map((t) => {
+            const m = stage === "shown" ? (t.rank ? 5 - t.rank : 0) : matchedFromRight(t.number, winning, opened);
+            const out = stage === "opening" && opened > 0 && m < opened;
+            return (
+              <Ticket key={t.id} number={t.number} sub={`${formatDate(draw.date)}に購入`} match={m} pass={stage === "shown" ? t.pass : null} done={stage === "shown"} out={out} />
+            );
+          })}
+        </div>
+      )}
+      {party > 0 && <Confetti key={`party-${party}`} gold={best === "VIP"} count={best === "VIP" ? 80 : 50} />}
     </section>
   );
-}
-
-function RollingDigit() {
-  const [d, setD] = useState(0);
-  useEffect(() => {
-    // 桁ごとにばらばらの数字が回る
-    const iv = setInterval(() => setD(Math.floor(Math.random() * 10)), 60);
-    return () => clearInterval(iv);
-  }, []);
-  return <span className="text-slate-400">{d}</span>;
 }

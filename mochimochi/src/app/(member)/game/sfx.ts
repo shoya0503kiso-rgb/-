@@ -132,6 +132,57 @@ export function useSfx() {
         tone(660, 0.12, { type: "triangle", vol: 0.12 });
         tone(660, 0.14, { type: "triangle", vol: 0.12, at: 0.16 });
       },
+      /** 宝くじ：カードをめくる「ぽん」。step（0〜3）でだんだん高くなる */
+      pon: (step: number) => {
+        const f = [523, 587, 659, 784][step] ?? 784;
+        noise(0.04, { vol: 0.05, hp: 3000 });
+        tone(f, 0.22, { type: "sine", vol: 0.16 });
+        tone(f * 2, 0.12, { type: "triangle", vol: 0.03, at: 0.01 });
+      },
+      /** 宝くじ：まだ当たりが残っているときの「どきっ」 */
+      doki: () => {
+        tone(196, 0.14, { type: "sine", vol: 0.22 });
+        tone(196, 0.16, { type: "sine", vol: 0.16, at: 0.2 });
+      },
+      /** 宝くじ：当たりのきらきら（やさしい鈴） */
+      kira: () =>
+        [1047, 1319, 1568, 2093, 1568, 2093].forEach((f, i) => tone(f, 0.5, { type: "sine", vol: 0.07, at: i * 0.09 })),
+      /** 宝くじ：はじまりのドラムロール（だんだん速く、だんだん大きく） */
+      drum: (sec: number) => {
+        let t = 0;
+        let gap = 0.13;
+        while (t < sec) {
+          const v = 0.06 + (t / sec) * 0.14;
+          noise(0.05, { vol: v, at: t, hp: 180 });
+          tone(110, 0.06, { type: "sine", vol: v * 1.4, at: t });
+          t += gap;
+          gap = Math.max(0.05, gap * 0.93);
+        }
+        tone(147, 0.35, { type: "sine", vol: 0.3, at: sec, slide: 60 });
+        noise(0.2, { vol: 0.2, at: sec, hp: 120 });
+      },
+      /** 宝くじ：当たったときの「やったー！」っぽい、はずむメロディ */
+      yatta: () =>
+        (
+          [
+            [784, 0],
+            [988, 0.1],
+            [1175, 0.2],
+            [1568, 0.34],
+            [1319, 0.5],
+            [1568, 0.62],
+          ] as const
+        ).forEach(([f, at]) => tone(f, 0.22, { type: "triangle", vol: 0.11, at })),
+      /** 宝くじ：はずれの「ぽわん」（悲しすぎない） */
+      powan: () => {
+        tone(523, 0.35, { type: "sine", vol: 0.1, slide: 392 });
+        tone(392, 0.45, { type: "sine", vol: 0.08, at: 0.28, slide: 330 });
+      },
+      /** 宝くじ：券が出てくる「しゅっ」 */
+      paper: () => {
+        noise(0.12, { vol: 0.08, hp: 2200 });
+        tone(880, 0.1, { type: "sine", vol: 0.06, at: 0.08, slide: 1320 });
+      },
       coin: () => {
         tone(988, 0.08, { type: "square", vol: 0.06 });
         tone(1319, 0.3, { type: "square", vol: 0.06, at: 0.08 });

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IMG } from "@/lib/brand-images";
+import { playMochi, type MochiVoice } from "@/lib/mochi-voice";
 import { mochiTapAction } from "../actions";
 
 type Status = { total: number; todayTaps: number; todayWins: number; winLimit: number };
@@ -9,31 +10,46 @@ type Pop = { id: number; x: number; y: number; heart: boolean };
 
 const FLUSH_MS = 800;
 
-/** 「もち」の音。音声ファイルがあれば WebAudio で、無ければ端末の読み上げで鳴らす */
-function useMochiSound(soundUrl: string | null, word: string) {
+/** 「もち」の音。お店の音声ファイルがあればそれを、無ければ、やわらかい「もちっ」を作って鳴らす */
+function useMochiSound(soundUrl: string | null, voice: MochiVoice) {
   const ctx = useRef<AudioContext | null>(null);
   const buffer = useRef<AudioBuffer | null>(null);
   const loading = useRef(false);
+  const step = useRef(0);
+  const last = useRef(0);
+
+  const getCtx = useCallback(() => {
+    if (!ctx.current) {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return null;
+      ctx.current = new AC();
+    }
+    if (ctx.current.state === "suspended") void ctx.current.resume();
+    return ctx.current;
+  }, []);
 
   const load = useCallback(async () => {
-    if (!soundUrl || loading.current) return;
+    const c = getCtx();
+    if (!soundUrl || !c || loading.current) return;
     loading.current = true;
     try {
-      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      ctx.current = new AC();
       const data = await (await fetch(soundUrl)).arrayBuffer();
-      buffer.current = await ctx.current.decodeAudioData(data);
+      buffer.current = await c.decodeAudioData(data);
     } catch {
       buffer.current = null;
     }
-  }, [soundUrl]);
+  }, [soundUrl, getCtx]);
 
   return useCallback(() => {
+    // こするようになでても、音が重なってうるさくならないように間をあける
+    const now = performance.now();
+    if (now - last.current < 110) return;
+    last.current = now;
+    const c = getCtx();
+    if (!c) return;
     if (soundUrl) {
-      if (!ctx.current) void load();
-      const c = ctx.current;
-      if (c && buffer.current) {
-        if (c.state === "suspended") void c.resume();
+      if (!buffer.current) void load();
+      if (buffer.current) {
         const src = c.createBufferSource();
         src.buffer = buffer.current;
         src.connect(c.destination);
@@ -41,14 +57,8 @@ function useMochiSound(soundUrl: string | null, word: string) {
         return;
       }
     }
-    if (typeof speechSynthesis === "undefined") return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(word);
-    u.lang = "ja-JP";
-    u.rate = 1.6;
-    u.pitch = 1.4;
-    speechSynthesis.speak(u);
-  }, [soundUrl, word, load]);
+    playMochi(c, step.current++, voice);
+  }, [soundUrl, voice, load, getCtx]);
 }
 
 /** なでた回数としてまとめる指の移動距離（px）。こするようになでても数える */
@@ -58,6 +68,7 @@ export function MochiTapper({
   name,
   word,
   soundUrl,
+  voice = "puni",
   pointName,
   winPoints,
   initial,
@@ -65,6 +76,7 @@ export function MochiTapper({
   name: string;
   word: string;
   soundUrl: string | null;
+  voice?: MochiVoice;
   pointName: string;
   winPoints: number;
   initial: Status;
@@ -83,7 +95,7 @@ export function MochiTapper({
   const sending = useRef(false);
   const popId = useRef(0);
   const dragFrom = useRef<{ x: number; y: number } | null>(null);
-  const play = useMochiSound(soundUrl, word);
+  const play = useMochiSound(soundUrl, voice);
   // 今日の上限まで起きたら、その日は起きたまま
   const awake = status.winLimit > 0 && status.todayWins >= status.winLimit;
 
