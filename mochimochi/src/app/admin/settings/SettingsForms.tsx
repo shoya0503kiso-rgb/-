@@ -7,6 +7,9 @@ import { MOCHI_VOICES, playMochi, type MochiVoice } from "@/lib/mochi-voice";
 import { slotReturnRate } from "@/lib/slot";
 import { saveAssetAction, saveBrandAction, saveNumbersAction, savePlacePointsAction, saveRanksAction } from "./actions";
 
+/** 管理画面の「▶ 試す」で使う、音を出す箱 */
+let previewCtx: AudioContext | undefined;
+
 type Res = { ok: true; message?: string } | { ok: false; error: string };
 type Numbers = {
   dayChangeHour: number;
@@ -249,7 +252,11 @@ function NumbersForm({ numbers: n, lineEnabled }: { numbers: Numbers; lineEnable
                 onClick={(e) => {
                   const sel = e.currentTarget.parentElement?.querySelector("select");
                   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-                  if (sel && AC) playMochi(new AC(), 0, sel.value as MochiVoice);
+                  if (!sel || !AC) return;
+                  // 音を出す箱は1つを使い回す（押すたびに作ると、そのうち音が出なくなるため）
+                  previewCtx ??= new AC();
+                  if (previewCtx.state === "suspended") void previewCtx.resume();
+                  playMochi(previewCtx, 0, sel.value as MochiVoice);
                 }}
               >
                 ▶ 試す
