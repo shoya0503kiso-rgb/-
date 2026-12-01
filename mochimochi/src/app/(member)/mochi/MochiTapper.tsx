@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IMG } from "@/lib/brand-images";
-import { playMochi } from "@/lib/mochi-voice";
+import { playMochi, type MochiVoice } from "@/lib/mochi-voice";
 import { mochiTapAction } from "../actions";
 
 type Status = { total: number; todayTaps: number; todayWins: number; winLimit: number };
@@ -11,7 +11,7 @@ type Pop = { id: number; x: number; y: number; heart: boolean };
 const FLUSH_MS = 800;
 
 /** 「もち」の音。お店の音声ファイルがあればそれを、無ければ、やわらかい「もちっ」を作って鳴らす */
-function useMochiSound(soundUrl: string | null) {
+function useMochiSound(soundUrl: string | null, voice: MochiVoice) {
   const ctx = useRef<AudioContext | null>(null);
   const buffer = useRef<AudioBuffer | null>(null);
   const loading = useRef(false);
@@ -57,8 +57,8 @@ function useMochiSound(soundUrl: string | null) {
         return;
       }
     }
-    playMochi(c, step.current++);
-  }, [soundUrl, load, getCtx]);
+    playMochi(c, step.current++, voice);
+  }, [soundUrl, voice, load, getCtx]);
 }
 
 /** なでた回数としてまとめる指の移動距離（px）。こするようになでても数える */
@@ -68,6 +68,7 @@ export function MochiTapper({
   name,
   word,
   soundUrl,
+  voice = "koe",
   pointName,
   winPoints,
   initial,
@@ -75,6 +76,7 @@ export function MochiTapper({
   name: string;
   word: string;
   soundUrl: string | null;
+  voice?: MochiVoice;
   pointName: string;
   winPoints: number;
   initial: Status;
@@ -93,7 +95,7 @@ export function MochiTapper({
   const sending = useRef(false);
   const popId = useRef(0);
   const dragFrom = useRef<{ x: number; y: number } | null>(null);
-  const play = useMochiSound(soundUrl);
+  const play = useMochiSound(soundUrl, voice);
   // 今日の上限まで起きたら、その日は起きたまま
   const awake = status.winLimit > 0 && status.todayWins >= status.winLimit;
 

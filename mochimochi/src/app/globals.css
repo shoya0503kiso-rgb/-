@@ -181,3 +181,14 @@ body {
   .lot-card { transition: none; }
   .lot-print, .lot-hit, .lot-gold::after { animation: none !important; }
 }
+/* 宝くじ：もっと演出（ドラムロールでカードがふるえる・きらきら・リーチのスポットライト・光の輪） */
+@keyframes lot-wobble { 0%, 100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-4deg) translateY(-2px); } 75% { transform: rotate(4deg) translateY(-1px); } }
+.lot-card.lot-wobble { animation: lot-wobble .32s ease-in-out var(--d, 0s) infinite; }
+@keyframes lot-spark { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 1; } 100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1.1); opacity: 0; } }
+.lot-spark { animation: lot-spark .7s ease-out both; }
+.lot-dim { box-shadow: inset 0 0 0 999px rgba(15, 23, 42, .18); }
+@keyframes lot-reach { 0%, 100% { box-shadow: 0 0 0 0 rgba(251,191,36,0); transform: scale(1); } 50% { box-shadow: 0 0 22px 8px rgba(251,191,36,.9); transform: scale(1.08); } }
+.lot-card.lot-reach { animation: lot-reach .7s ease-in-out infinite; border-radius: 10px; z-index: 5; }
+@keyframes lot-rays { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.lot-rays { position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(rgba(251,191,36,.55) 0 10deg, transparent 10deg 24deg); -webkit-mask: radial-gradient(circle, #000 25%, transparent 70%); mask: radial-gradient(circle, #000 25%, transparent 70%); animation: lot-rays 6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .lot-card.lot-wobble, .lot-card.lot-reach, .lot-spark, .lot-rays { animation: none !important; } }

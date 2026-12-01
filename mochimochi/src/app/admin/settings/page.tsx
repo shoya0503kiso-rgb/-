@@ -37,6 +37,7 @@ export default async function SettingsPage() {
           mochiWinOdds: s.mochiWinOdds,
           mochiWinPoints: s.mochiWinPoints,
           mochiDailyWinLimit: s.mochiDailyWinLimit,
+          mochiVoice: s.mochiVoice,
           slotEnabled: s.slotEnabled,
           slotCost: s.slotCost,
           slotDailyLimit: s.slotDailyLimit,

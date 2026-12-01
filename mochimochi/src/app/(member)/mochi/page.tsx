@@ -1,3 +1,4 @@
+import type { MochiVoice } from "@/lib/mochi-voice";
 import { requireMember } from "@/server/member-auth";
 import { mochiStatus } from "@/server/mochi";
 import { getBrand, getSettings } from "@/server/settings";
@@ -13,6 +14,7 @@ export default async function MochiPage() {
       name={brand.characterName}
       word={brand.mochiWord}
       soundUrl={brand.soundUrl}
+      voice={s.mochiVoice as MochiVoice}
       pointName={s.pointName}
       winPoints={s.mochiWinPoints}
       initial={status}

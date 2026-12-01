@@ -15,6 +15,7 @@ const numbersSchema = z.object({
   mochiWinOdds: int(1, 100000000, "とらんぷちゃんが起きる確率"),
   mochiWinPoints: int(0, 1000000, "起きたときのポイント"),
   mochiDailyWinLimit: int(0, 1000, "1日に起きる上限"),
+  mochiVoice: z.enum(["koe", "puni", "pon"], { message: "なでたときの音を選んでください" }),
   slotEnabled: z.boolean(),
   slotCost: int(1, 100000, "スロット1回の値段"),
   slotDailyLimit: int(0, 10000, "スロットの1日の回数"),
