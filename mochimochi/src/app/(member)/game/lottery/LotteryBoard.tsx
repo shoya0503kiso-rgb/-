@@ -409,8 +409,8 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
     setLine("いくよ…");
     await wait(reduced ? 0 : 500);
     for (let n = 1; n <= 4; n++) {
-      if (!alive.current) return;
-      if (skip.current) break;
+      // 「すぐ結果を見る」を押したら、そちらで結果を出しているので、ここでは何もしない
+      if (!alive.current || skip.current) return;
       setOpened(n);
       sfx.pon(n - 1);
       const left = stillIn(n);
@@ -428,7 +428,7 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
       // 当たりの望みがある間は少しためる。望みがなくなったら、さっさと進める
       await wait(reduced ? 80 : left > 0 ? (n === 3 ? 1300 : 900) : 450);
     }
-    if (alive.current) finish();
+    if (alive.current && !skip.current) finish();
   }
 
   return (
