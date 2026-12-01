@@ -7,8 +7,8 @@
 
 export type MochiVoice = "koe" | "puni" | "pon";
 export const MOCHI_VOICES: { id: MochiVoice; label: string }[] = [
+  { id: "puni", label: "ぷゅっ（おもちゃ）・おすすめ" },
   { id: "koe", label: "もちっ（ちいさな声）" },
-  { id: "puni", label: "ぷゅっ（おもちゃ）" },
   { id: "pon", label: "ぽにゅっ（水玉）" },
 ];
 
@@ -144,7 +144,7 @@ function pon(c: AudioContext, out: AudioNode, t: number, k: number) {
 }
 
 /** 「もちっ」を1回鳴らす。step はなでた回数（少しずつ音の高さをゆらす）。at はテスト用の開始時刻 */
-export function playMochi(c: AudioContext, step = 0, voice: MochiVoice = "koe", at?: number) {
+export function playMochi(c: AudioContext, step = 0, voice: MochiVoice = "puni", at?: number) {
   const t = (at ?? c.currentTime) + 0.005;
   // 角の取れた、やわらかい音にする
   const lp = c.createBiquadFilter();

@@ -83,7 +83,7 @@ model StoreSetting {
   mochiWinPoints        Int       @default(100)
   mochiDailyWinLimit    Int       @default(1)
   /// なでたときの音の種類（koe / puni / pon）。お店の音声ファイルがあればそちらが優先
-  mochiVoice            String    @default("koe")
+  mochiVoice            String    @default("puni")
   // ── スロット（ポイントで回す） ──
   slotEnabled             Boolean @default(true)
   slotCost                Int     @default(3)

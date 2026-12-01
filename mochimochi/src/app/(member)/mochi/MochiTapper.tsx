@@ -68,7 +68,7 @@ export function MochiTapper({
   name,
   word,
   soundUrl,
-  voice = "koe",
+  voice = "puni",
   pointName,
   winPoints,
   initial,
