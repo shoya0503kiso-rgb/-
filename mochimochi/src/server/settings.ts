@@ -61,7 +61,12 @@ export async function today(now = new Date()) {
 
 /** 来店ランク（来店回数の少ない順） */
 export async function getRankTiers() {
-  const tiers = await prisma.rankTier.findMany({ orderBy: [{ minVisits: "asc" }, { id: "asc" }] });
+  let tiers = await prisma.rankTier.findMany({ orderBy: [{ minVisits: "asc" }, { id: "asc" }] });
+  // 初期値を入れる途中で失敗していた場合などに、ランクが1つも無ければここで入れる
+  if (tiers.length === 0) {
+    await ensureDefaults();
+    tiers = await prisma.rankTier.findMany({ orderBy: [{ minVisits: "asc" }, { id: "asc" }] });
+  }
   // 前の版で初期値が重なって入っていた場合（同じ来店回数のランクが2つ以上）は、1つを残して消す
   const seen = new Set<number>();
   const extra = tiers.filter((t) => (seen.has(t.minVisits) ? true : (seen.add(t.minVisits), false)));
