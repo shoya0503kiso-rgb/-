@@ -1,6 +1,5 @@
 import { headers } from "next/headers";
 import { Alert, Card, LinkButton, PageHeader } from "@/components/ui";
-import { formatDate } from "@/lib/time";
 import { todayCheckin } from "@/server/checkin";
 import { qrSvg } from "@/server/qr";
 import { getSettings } from "@/server/settings";
@@ -14,10 +13,10 @@ export default async function QrAdmin() {
   const displayUrl = `${origin}/display/qr?k=${s.qrDisplayKey}`;
   return (
     <div className="space-y-4">
-      <PageHeader title="来店チェックインQR" description="QRは営業日ごとに自動で変わります" actions={<LinkButton href={`/display/qr?k=${s.qrDisplayKey}`} target="_blank">全画面で表示</LinkButton>} />
-      <p className="-mt-3 text-sm text-slate-600">切替時刻：毎日 {s.dayChangeHour}:00（設定で変更）。お客さんはスマホのカメラで読み取ります。1人1日1回まで。</p>
+      <PageHeader title="来店チェックインQR" description="QRはずっと同じです（印刷して貼っておけます）" actions={<LinkButton href={`/display/qr?k=${s.qrDisplayKey}`} target="_blank">全画面で表示</LinkButton>} />
+      <p className="-mt-3 text-sm text-slate-600">お客さんはスマホ（LINE）のカメラで読み取ります。1人1日1回まで（1日の切替：{s.dayChangeHour}:00）。</p>
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title={`今日（${formatDate(today.date)}）のQR`}>
+        <Card title="来店QR">
           <div className="mx-auto max-w-xs" dangerouslySetInnerHTML={{ __html: svg }} />
           <p className="mt-2 text-center text-xs break-all text-slate-400">{today.url}</p>
         </Card>
@@ -28,7 +27,7 @@ export default async function QrAdmin() {
               <div className="mt-1 rounded bg-slate-100 p-2 font-mono text-xs break-all">{displayUrl}</div>
             </li>
             <li>「ホーム画面に追加」しておくと次から1タップで開けます</li>
-            <li>表示は数分ごとに自動で更新され、日付が変わると新しいQRになります</li>
+            <li>QRは毎日同じなので、印刷して壁やテーブルに貼っておいても使えます</li>
           </ol>
           {!process.env.APP_BASE_URL && <Alert kind="warn">環境変数 APP_BASE_URL が未設定です。QRの読み取り先URLが正しくない場合があります</Alert>}
           <QrButtons />

@@ -108,7 +108,11 @@ export function passFor(rank: number): LotteryPass | null {
   return rank === 1 ? "VIP" : rank === 2 ? "PLATINUM" : null;
 }
 
-/** その抽選日の当選番号（4桁）。発表の時刻までは使わない */
+/**
+ * その抽選日の当選番号（4桁）。発表の時刻までは使わない。
+ * 秘密の鍵（SESSION_SECRET）と日付から作る、予想できない乱数。0000〜9999 のどれも同じ確率（1/10,000）で出る。
+ * お客さんごと・券ごとに当たりやすくする仕組みは入れていない（4桁一致は1枚あたり 1/10,000、下3桁だけ一致は 9/10,000）
+ */
 export function winningNumber(drawDate: string) {
   const mac = createHmac("sha256", process.env.SESSION_SECRET ?? "").update(`lottery:${drawDate}`).digest();
   return String(mac.readUInt32BE(0) % 10000).padStart(4, "0");

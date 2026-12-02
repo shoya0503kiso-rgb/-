@@ -14,8 +14,8 @@ export function QrButtons() {
   }
   return (
     <div className="mt-4 flex flex-wrap gap-2">
-      <Button size="sm" variant="secondary" onClick={() => run(rotateQrAction, "今日のQRを作り直しますか？（QRの写真が出回ったときなど。今のQRは使えなくなります）")}>
-        今日のQRを作り直す
+      <Button size="sm" variant="secondary" onClick={() => run(rotateQrAction, "QRを作り直しますか？（QRの写真が出回ったときなど。今のQRは使えなくなり、印刷したQRも貼り直しが必要です）")}>
+        QRを作り直す
       </Button>
       <Button size="sm" variant="secondary" onClick={() => run(rotateDisplayKeyAction, "タブレット表示用URLを作り直しますか？（今のURLは使えなくなります）")}>
         表示用URLを作り直す

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { adminAction } from "@/server/admin-action";
 import { prisma } from "@/server/db";
 
-/** 今日のQRを作り直す（QRの写真が出回ったときなど。前のQRは使えなくなる） */
+/** QRを作り直す（QRの写真が出回ったときなど。前のQRは使えなくなる） */
 export async function rotateQrAction() {
   return adminAction(async () => {
     await prisma.storeSetting.update({ where: { id: 1 }, data: { qrSalt: randomBytes(6).toString("hex") } });

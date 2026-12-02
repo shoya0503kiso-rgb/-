@@ -275,16 +275,22 @@ export function LotteryBoard({ view, pointName, characterName }: { view: View; p
         <h2 className="font-black text-slate-800">当たり</h2>
         <ul className="mt-2 space-y-2 text-sm">
           <li className="flex items-center justify-between gap-2">
-            <span>当選番号と4桁ぜんぶ同じ</span>
+            <span>
+              当選番号と4桁ぜんぶ同じ
+              <span className="block text-[11px] text-slate-400">1枚あたり 10,000分の1</span>
+            </span>
             <PassBadge pass="VIP" />
           </li>
           <li className="flex items-center justify-between gap-2">
-            <span>当選番号と下3桁が同じ</span>
+            <span>
+              当選番号と下3桁が同じ
+              <span className="block text-[11px] text-slate-400">1枚あたり 約1,100分の1</span>
+            </span>
             <PassBadge pass="PLATINUM" />
           </li>
         </ul>
         <p className="mt-3 text-xs text-slate-500">
-          買った日の次の日 {view.drawHour}:00 に発表。1日{view.max}枚まで、同じ番号は1枚までです
+          買った日の次の日 {view.drawHour}:00 に発表。1日{view.max}枚まで、同じ番号は1枚までです。当選番号は 0000〜9999 から毎回まったくランダムに決まり、お店でも変えられません
         </p>
       </section>
 

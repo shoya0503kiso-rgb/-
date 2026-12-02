@@ -166,7 +166,7 @@ describe("宝くじ", () => {
     expect(await balance(m.id)).toBe(100 - 30);
   });
 
-  it("1日3枚まで・同じ番号は1枚まで・番号は4桁", async () => {
+  it("1日10枚まで（初期値）・同じ番号は1枚まで・番号は4桁", async () => {
     const m = await makeMember();
     await expect(buyLottery(m.id, ["1234"], NIGHT)).rejects.toThrow("ポイントが足りません");
     await adjustPoints(m.id, 1000, "テスト", "admin", NIGHT);
@@ -175,11 +175,11 @@ describe("宝くじ", () => {
     await expect(buyLottery(m.id, ["1111", "1111"], NIGHT)).rejects.toThrow("同じ番号");
     await buyLottery(m.id, ["1111"], NIGHT);
     await expect(buyLottery(m.id, ["1111"], NIGHT)).rejects.toThrow("もう買っています");
-    await buyLottery(m.id, ["2222", "3333"], NIGHT);
-    await expect(buyLottery(m.id, ["4444"], NIGHT)).rejects.toThrow("もう買えません");
+    await buyLottery(m.id, ["2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "0000"], NIGHT);
+    await expect(buyLottery(m.id, ["0001"], NIGHT)).rejects.toThrow("もう買えません");
     // 次の日はまた買える（同じ番号でもよい）
     await expect(buyLottery(m.id, ["1111"], NEXT)).resolves.toHaveLength(1);
-    expect(await balance(m.id)).toBe(1000 - 40);
+    expect(await balance(m.id)).toBe(1000 - 11 * 10);
   });
 
   it("パスを使用済みにする（スタッフ）", async () => {
@@ -193,5 +193,26 @@ describe("宝くじ", () => {
     expect((await lotteryView(m.id, jst("2026-11-21 23:00"))).passes).toHaveLength(0);
     await markPassUsed(row.id, "admin", false);
     expect((await passWinners())[0].passUsedAt).toBeNull();
+  });
+});
+
+describe("宝くじの当選番号はほんとうにランダム", () => {
+  it("0000〜9999 がかたよらずに出る（1つの番号が当たるのは 約1万回に1回）", async () => {
+    const { winningNumber } = await import("@/server/casino");
+    const N = 200_000;
+    const counts = new Map<string, number>();
+    const firstDigit = Array(10).fill(0);
+    for (let i = 0; i < N; i++) {
+      const w = winningNumber(`draw-${i}`);
+      expect(w).toMatch(/^\d{4}$/);
+      counts.set(w, (counts.get(w) ?? 0) + 1);
+      firstDigit[Number(w[0])]++;
+    }
+    // 決まった番号（例：1234）が当たる回数は、平均 N/10000 = 20回くらい
+    expect(counts.get("1234") ?? 0).toBeLessThan(45);
+    // どの番号も極端に多く出ない
+    expect(Math.max(...counts.values())).toBeLessThan(50);
+    // 千の位は 0〜9 がほぼ同じ回数（各 2万回 ±3%）
+    for (const c of firstDigit) expect(Math.abs(c - N / 10) / (N / 10)).toBeLessThan(0.03);
   });
 });

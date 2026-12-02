@@ -26,21 +26,20 @@ beforeEach(async () => {
 });
 
 describe("QRチェックイン", () => {
-  it("今日のコードで来店記録・スタンプ・ポイント。1営業日1回まで", async () => {
+  it("お店のコードで来店記録・スタンプ・ポイント。1営業日1回まで", async () => {
     const m = await makeMember();
     const s = await getSettings();
-    const r = await checkIn(m.id, checkinCode("2026-10-30", s.qrSalt), null, NIGHT);
+    const r = await checkIn(m.id, checkinCode(s.qrSalt), null, NIGHT);
     expect(r).toMatchObject({ points: 10, stampCount: 1, visitCount: 1, cardCompleted: false });
-    await expect(checkIn(m.id, checkinCode("2026-10-30", s.qrSalt), null, LATE)).rejects.toThrow("チェックイン済み");
-    // 翌営業日は新しいコード。前日のコードは使えない
-    await expect(checkIn(m.id, checkinCode("2026-10-30", s.qrSalt), null, NEXT)).rejects.toThrow("使えません");
-    await checkIn(m.id, checkinCode("2026-10-31", s.qrSalt), null, NEXT);
+    await expect(checkIn(m.id, checkinCode(s.qrSalt), null, LATE)).rejects.toThrow("チェックイン済み");
+    // QRはずっと同じ。次の営業日も同じQRでチェックインできる
+    await checkIn(m.id, checkinCode(s.qrSalt), null, NEXT);
     expect(await balance(m.id)).toBe(20);
   });
 
   it("QRを作り直すと前のコードは使えない", async () => {
     const m = await makeMember();
-    const old = checkinCode("2026-10-30", "1");
+    const old = checkinCode("1");
     await prisma.storeSetting.update({ where: { id: 1 }, data: { qrSalt: "new" } });
     await expect(checkIn(m.id, old, null, NIGHT)).rejects.toThrow("使えません");
   });
@@ -48,7 +47,7 @@ describe("QRチェックイン", () => {
   it("スタンプカード達成でボーナス・ランクアップ", async () => {
     const m = await makeMember("常連", { stampCount: 9, visitCount: 14 });
     const s = await getSettings();
-    const r = await checkIn(m.id, checkinCode("2026-10-30", s.qrSalt), null, NIGHT);
+    const r = await checkIn(m.id, checkinCode(s.qrSalt), null, NIGHT);
     expect(r).toMatchObject({ cardCompleted: true, cardBonus: 100, stampCount: 10, rankName: "しらたま", rankUp: true });
     const after = await prisma.member.findUniqueOrThrow({ where: { id: m.id } });
     expect([after.stampCount, after.completedCards]).toEqual([0, 1]);
@@ -59,15 +58,15 @@ describe("QRチェックイン", () => {
     const a = await makeMember("A");
     const s = await getSettings();
     await prisma.pointDay.create({ data: { date: "2026-10-30", mode: "multiply", value: 3 } });
-    expect((await checkIn(a.id, checkinCode("2026-10-30", s.qrSalt), null, NIGHT)).points).toBe(30);
+    expect((await checkIn(a.id, checkinCode(s.qrSalt), null, NIGHT)).points).toBe(30);
     await prisma.pointDay.create({ data: { date: "2026-10-31", mode: "fixed", value: 7 } });
-    expect((await checkIn(a.id, checkinCode("2026-10-31", s.qrSalt), null, NEXT)).points).toBe(7);
+    expect((await checkIn(a.id, checkinCode(s.qrSalt), null, NEXT)).points).toBe(7);
   });
 
   it("位置情報チェック", async () => {
     const m = await makeMember();
     await prisma.storeSetting.update({ where: { id: 1 }, data: { geoEnabled: true, geoLat: 35.6812, geoLng: 139.7671, geoRadiusM: 300 } });
-    const code = checkinCode("2026-10-30", "1");
+    const code = checkinCode("1");
     await expect(checkIn(m.id, code, null, NIGHT)).rejects.toThrow("位置情報");
     await expect(checkIn(m.id, code, { lat: 35.6751, lng: 139.763 }, NIGHT)).rejects.toThrow("お店の近く");
     await expect(checkIn(m.id, code, { lat: 35.6813, lng: 139.7672 }, NIGHT)).resolves.toMatchObject({ points: 10 });
