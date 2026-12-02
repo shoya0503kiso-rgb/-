@@ -88,22 +88,44 @@ npm run lint
 6. 管理画面「設定 → 見た目」でロゴ・店名を差し替え
 7. 店内タブレットで管理画面「来店QR」の「タブレットに表示する」URLを開き、ホーム画面に追加
 
-## 公式LINE を作ったら
+## 公式LINE を作ったら（LIFF）
 
-1. [LINE Developers](https://developers.line.biz/) でプロバイダーを作り、**LINE ログインチャネル** を作成（公式アカウントとリンク）
-2. そのチャネルで **LIFF アプリ** を追加
-   - エンドポイントURL：`https://<本番URL>/`（末尾スラッシュまで。サブパスは付けない）
-   - サイズ：Full ／ Scope：`openid` と `profile`
-3. Vercel の環境変数に追加して再デプロイ
-   - `NEXT_PUBLIC_LIFF_ID` … LIFF ID（`1234567890-AbCdEfGh` の形）
-   - `LINE_LOGIN_CHANNEL_ID` … LINE ログインチャネルの Channel ID（数字）
-4. 公式LINE のリッチメニューに `https://liff.line.me/<LIFF ID>` を置く（→ マイページが開く）
+このアプリは **LIFF**（LINE の中で開くWebアプリ）でログインします。ふつうの LINE ログイン（OAuth）のコールバックURLは使いません。
+
+1. LINE Developers のプロバイダーに **LINE ログインチャネル** を作り、「リンクされたLINE公式アカウント」に公式LINE を設定
+   - **Messaging API チャネルとはチャネルIDが違う**ので混同しない（このアプリが使うのは LINE ログインチャネルの方だけ）
+2. LINE ログインチャネルの「LIFF」タブで **LIFF アプリを追加**
+   - サイズ：**Full**
+   - エンドポイントURL：`https://<本番URL>/`（例 `https://mochimochi-delta.vercel.app/`。**https と最後のスラッシュまで**、パスは付けない）
+   - Scope：**openid** と **profile**
+   - 友だち追加オプション：**On (Aggressive)**（ログインの同意画面のあとに、公式LINE の友だち追加画面が出る）
+3. Vercel の環境変数（Production）に入れて再デプロイ
+
+   | 変数 | 中身 | どこからコピーするか |
+   |---|---|---|
+   | `NEXT_PUBLIC_LIFF_ID` | LIFF ID（`1234567890-AbCdEfGh` の形） | LINE ログインチャネル →「LIFF」タブ → 作った LIFF アプリの「LIFF ID」 |
+   | `LINE_LOGIN_CHANNEL_ID` | LINE ログインチャネルの Channel ID（数字） | LINE ログインチャネル →「チャネル基本設定」→「チャネルID」 |
+   | `LINE_ADD_FRIEND_URL`（任意） | 友だち追加URL（`https://lin.ee/…`） | LINE Official Account Manager →「友だちを増やす」→「友だち追加ガイド」→ URL |
+
+   - どれも秘密の値ではありません（LIFF ID は画面に出ます）。**チャネルシークレットと Messaging API のチャネルアクセストークンは今は使わない**ので入れなくてよい（IDトークンは LINE の検証API にチャネルIDを渡して確かめている）
+   - `NEXT_PUBLIC_` の値はビルド時に画面へ埋め込まれるので、入れたら必ず再デプロイ
+4. 公式LINE のリッチメニュー（またはあいさつメッセージ）に `https://liff.line.me/<LIFF ID>` を置く（→ ホームが開く）
 
 切り替わると：
-- LINE から開いたお客さんは自動でログイン（LINE の表示名で会員登録）
+- LINE から開いたお客さんは自動でログイン。初めての人は LINE の表示名で会員登録され、LINE の userId が会員に保存されます（`Member.lineUserId`、一意）
+- 友だち追加をしなかった人には、`LINE_ADD_FRIEND_URL` を入れていれば、ホームの上に「公式LINE を友だち追加しよう」を出します（LIFF の getFriendship で判定。「あとで」でその日は出さない）
 - 来店QRは LINE アプリ内で開くURL（`https://liff.line.me/<LIFF ID>/checkin?c=…`）に自動で変わります
 - 仮登録していたお客さんは、**LINE アプリから開くと自動で、ブラウザで開くと画面上部の「LINE と連携する」ボタンから、その会員に LINE が紐付きポイントを引き継ぎます**（仮登録したのと同じスマホ・同じブラウザに残っているログイン情報を使います。LINE アプリ内のブラウザはスマホのブラウザとログイン情報が別のことが多いので、その場合は管理画面で「引き継ぎコード」を発行して入れてもらってください）
 - 全員の移行が済んだら「設定 → 会員登録」の仮登録をオフに
+- LINE ログインチャネルが「**開発中**」の間は、チャネルの Admin・Tester だけがログインできます。お客さんに出す前に「**公開済み**」にしてください
+
+### 開発中のまま自分のLINEで試す
+1. チャネルの Admin 本人はそのまま試せる。ほかのスタッフは LINE ログインチャネルの「ロール設定」で Tester に招待し、本人が承認する
+2. 自分のLINE（Keep メモなど）に `https://liff.line.me/<LIFF ID>` を送ってタップ → 同意画面 → 友だち追加の画面（Aggressive）→ ホームが開く
+3. 管理画面「会員」で、その人が「LINE連携済み」になっているか見る
+4. 管理画面「来店QR」を LINE のカメラで読んで、チェックインできるか見る
+5. 公式LINE をブロック → もう一度開くと「公式LINE を友だち追加しよう」が出るか見る（`LINE_ADD_FRIEND_URL` を入れたとき）
+6. お客さんに出す前に、チャネルを「公開済み」にする（プライバシーポリシーなどの入力を求められることがある）
 
 ## 運用の注意
 

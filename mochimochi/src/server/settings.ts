@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { DEFAULT_PLACE_POINTS, DEFAULT_RANKS, DEFAULT_REWARDS } from "@/lib/defaults";
 import { businessDate } from "@/lib/time";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 
 export type Settings = Awaited<ReturnType<typeof getSettings>>;
@@ -10,8 +11,15 @@ export type Settings = Awaited<ReturnType<typeof getSettings>>;
 export async function getSettings() {
   let s = await prisma.storeSetting.findUnique({ where: { id: 1 } });
   if (!s) {
-    s = await prisma.storeSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
-    await ensureDefaults();
+    // 最初の1回だけ、設定を作った人が初期値（ランクなど）を入れる。
+    // 同時に何本も開かれたとき、全員が初期値を入れて重複しないようにする
+    try {
+      s = await prisma.storeSetting.create({ data: { id: 1 } });
+      await ensureDefaults();
+    } catch (e) {
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
+      s = await prisma.storeSetting.findUniqueOrThrow({ where: { id: 1 } });
+    }
   }
   if (!s.qrDisplayKey) {
     return prisma.storeSetting.update({ where: { id: 1 }, data: { qrDisplayKey: randomBytes(18).toString("base64url") } });
@@ -53,7 +61,32 @@ export async function today(now = new Date()) {
 
 /** 来店ランク（来店回数の少ない順） */
 export async function getRankTiers() {
-  return prisma.rankTier.findMany({ orderBy: { minVisits: "asc" } });
+  let tiers = await prisma.rankTier.findMany({ orderBy: [{ minVisits: "asc" }, { id: "asc" }] });
+  // 初期値を入れる途中で失敗していた場合などに、ランクが1つも無ければここで入れる
+  if (tiers.length === 0) {
+    await ensureDefaults();
+    tiers = await prisma.rankTier.findMany({ orderBy: [{ minVisits: "asc" }, { id: "asc" }] });
+  }
+  // 前の版で初期値が重なって入っていた場合（同じ来店回数のランクが2つ以上）は、1つを残して消す
+  const seen = new Set<number>();
+  const extra = tiers.filter((t) => (seen.has(t.minVisits) ? true : (seen.add(t.minVisits), false)));
+  if (extra.length) {
+    await prisma.rankTier.deleteMany({ where: { id: { in: extra.map((t) => t.id) } } });
+    await removeDuplicateDefaultRewards();
+  }
+  return tiers.filter((t) => !extra.includes(t));
+}
+
+/** 初期値の交換メニューが重なって入っていたら、まったく同じものは1つを残して消す（お店が足したものは消さない） */
+async function removeDuplicateDefaultRewards() {
+  const names = DEFAULT_REWARDS.map((r) => r.name);
+  const rows = await prisma.reward.findMany({ where: { name: { in: names } }, orderBy: { id: "asc" } });
+  const seen = new Set<string>();
+  const extra = rows.filter((r) => {
+    const k = `${r.name}|${r.cost}|${r.description}|${r.active}|${r.sortOrder}`;
+    return seen.has(k) ? true : (seen.add(k), false);
+  });
+  if (extra.length) await prisma.reward.deleteMany({ where: { id: { in: extra.map((r) => r.id) } } });
 }
 
 export function rankFor(visitCount: number, tiers: { name: string; minVisits: number; color: string }[]) {
