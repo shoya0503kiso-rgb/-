@@ -350,6 +350,14 @@ model SlotSpin {
 }
 
 /// 宝くじ1枚。drawDate（買った営業日）が終わったら抽選
+/// 宝くじの当選番号（抽選日ごとに1つ）。発表の時刻を過ぎて最初に見られたときに、本当の乱数で決めて保存する
+model LotteryDraw {
+  drawDate  String   @id
+  /// 4桁（"0042" など）
+  winning   String
+  createdAt DateTime @default(now())
+}
+
 model LotteryTicket {
   id        String    @id @default(cuid())
   memberId  String

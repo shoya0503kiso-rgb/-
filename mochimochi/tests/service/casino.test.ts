@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { adjustPoints } from "@/server/admin-ops";
-import { announceAt, buyLottery, lotteryView, markPassUsed, passFor, passWinners, settleLottery, slotChanceResult, spinSlot, winningNumber } from "@/server/casino";
+import { announceAt, buyLottery, drawWinningNumber, lotteryView, markPassUsed, passFor, passWinners, settleLottery, slotChanceResult, spinSlot, winningNumberFor } from "@/server/casino";
 import { prisma } from "@/server/db";
 import { getSettings } from "@/server/settings";
 import { buildReels, isTwoTwoTwo, lotteryRank, MAX_SLIP, pickOutcome, REEL_STRIPS, SLOT_SYMBOLS, slotReturnRate, STRIP_LEN } from "@/lib/slot";
@@ -144,7 +144,9 @@ describe("宝くじ", () => {
   it("選んだ番号で買う → 22時までは判定しない・番号も見せない → 22時を過ぎたらパス", async () => {
     const m = await makeMember();
     await adjustPoints(m.id, 100, "テスト", "admin", NIGHT);
-    const win = winningNumber("2026-11-20");
+    // テストでは、その抽選日の当選番号を先に決めておく（本物は発表の時刻に乱数で決まる）
+    const win = "4271";
+    await prisma.lotteryDraw.create({ data: { drawDate: "2026-11-20", winning: win } });
     const plat = `${(Number(win[0]) + 1) % 10}${win.slice(1)}`;
     const miss = `${win.slice(0, 3)}${(Number(win[3]) + 1) % 10}`;
     await buyLottery(m.id, [win, plat], NIGHT);
@@ -185,7 +187,8 @@ describe("宝くじ", () => {
   it("パスを使用済みにする（スタッフ）", async () => {
     const m = await makeMember();
     await adjustPoints(m.id, 100, "テスト", "admin", NIGHT);
-    await buyLottery(m.id, [winningNumber("2026-11-20")], NIGHT);
+    await prisma.lotteryDraw.create({ data: { drawDate: "2026-11-20", winning: "0815" } });
+    await buyLottery(m.id, ["0815"], NIGHT);
     await settleLottery(m.id, jst("2026-11-21 23:00"));
     const [row] = await passWinners();
     expect(row).toMatchObject({ pass: "VIP", passUsedAt: null });
@@ -197,22 +200,27 @@ describe("宝くじ", () => {
 });
 
 describe("宝くじの当選番号はほんとうにランダム", () => {
-  it("0000〜9999 がかたよらずに出る（1つの番号が当たるのは 約1万回に1回）", async () => {
-    const { winningNumber } = await import("@/server/casino");
+  it("0000〜9999 がかたよらずに出る（1つの番号が当たるのは 約1万回に1回）", () => {
     const N = 200_000;
     const counts = new Map<string, number>();
     const firstDigit = Array(10).fill(0);
     for (let i = 0; i < N; i++) {
-      const w = winningNumber(`draw-${i}`);
+      const w = drawWinningNumber();
       expect(w).toMatch(/^\d{4}$/);
       counts.set(w, (counts.get(w) ?? 0) + 1);
       firstDigit[Number(w[0])]++;
     }
     // 決まった番号（例：1234）が当たる回数は、平均 N/10000 = 20回くらい
     expect(counts.get("1234") ?? 0).toBeLessThan(45);
-    // どの番号も極端に多く出ない
     expect(Math.max(...counts.values())).toBeLessThan(50);
-    // 千の位は 0〜9 がほぼ同じ回数（各 2万回 ±3%）
     for (const c of firstDigit) expect(Math.abs(c - N / 10) / (N / 10)).toBeLessThan(0.03);
+  });
+
+  it("番号は発表のあとで初めて決まり、一度決まったら変わらない。同時に開かれても1つだけ", async () => {
+    expect(await prisma.lotteryDraw.count()).toBe(0);
+    const results = await Promise.all(Array.from({ length: 5 }, () => winningNumberFor("2026-12-24")));
+    expect(new Set(results).size).toBe(1);
+    expect(await winningNumberFor("2026-12-24")).toBe(results[0]);
+    expect(await prisma.lotteryDraw.count()).toBe(1);
   });
 });

@@ -290,7 +290,7 @@ export function LotteryBoard({ view, pointName, characterName }: { view: View; p
           </li>
         </ul>
         <p className="mt-3 text-xs text-slate-500">
-          買った日の次の日 {view.drawHour}:00 に発表。1日{view.max}枚まで、同じ番号は1枚までです。当選番号は 0000〜9999 から毎回まったくランダムに決まり、お店でも変えられません
+          買った日の次の日 {view.drawHour}:00 に発表。1日{view.max}枚まで、同じ番号は1枚までです。当選番号は発表の時刻に 0000〜9999 からまったくランダムに決まります（それまでは番号がどこにも無いので、お店の人も前もって知ることはできません）
         </p>
       </section>
 
