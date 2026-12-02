@@ -14,6 +14,7 @@ import { pointDayLabel } from "@/server/points";
 import { myRankings } from "@/server/rankings";
 import { getRankTiers, getSettings, rankFor, today, visibleRankings } from "@/server/settings";
 import { logoutAction } from "../actions";
+import { NicknameEditor } from "./NicknameEditor";
 
 export const dynamic = "force-dynamic";
 
@@ -31,12 +32,11 @@ export default async function MyPage() {
   const passes = await prisma.lotteryTicket.findMany({ where: { memberId: me.id, pass: { not: null }, passUsedAt: null }, select: { id: true, pass: true } });
   const [s, tiers, date] = await Promise.all([getSettings(), getRankTiers(), today()]);
   const month = monthOf(date);
-  const [ranks, visitedToday, monthVisits, pointDay, pending, events, pointDays] = await Promise.all([
+  const [ranks, visitedToday, monthVisits, pointDay, events, pointDays] = await Promise.all([
     myRankings(member.id, month),
     prisma.visit.findUnique({ where: { memberId_businessDate: { memberId: member.id, businessDate: date } } }),
     prisma.visit.findMany({ where: { memberId: member.id, businessDate: { startsWith: month } }, select: { businessDate: true } }),
     prisma.pointDay.findUnique({ where: { date } }),
-    prisma.redemption.count({ where: { memberId: member.id, status: "pending" } }),
     prisma.event.findMany({ where: { date: { startsWith: month } }, orderBy: [{ date: "asc" }, { startTime: "asc" }] }),
     prisma.pointDay.findMany({ where: { date: { startsWith: month } }, orderBy: { date: "asc" } }),
   ]);
@@ -177,17 +177,13 @@ export default async function MyPage() {
         </Link>
       </Panel>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Link href="/rewards" className="rounded-2xl bg-white p-4 text-center shadow-sm ring-1 ring-rose-100">
-          <div className="text-2xl">🎁</div>
-          <div className="mt-1 text-sm font-bold">ポイント交換</div>
-          {pending > 0 && <div className="mt-1 text-xs text-rose-600">未使用チケット {pending}枚</div>}
-        </Link>
-        <Link href="/history" className="rounded-2xl bg-white p-4 text-center shadow-sm ring-1 ring-rose-100">
-          <div className="text-2xl">🧾</div>
-          <div className="mt-1 text-sm font-bold">ポイント履歴</div>
-        </Link>
-      </div>
+      <Link href="/history" className="flex items-center justify-center gap-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-rose-100">
+        <span className="text-2xl">🧾</span>
+        <span className="text-sm font-bold">ポイント履歴</span>
+      </Link>
+
+      {/* 名前はLINEの名前で始まる。ここから変えられる（ランキングにも出る名前） */}
+      <NicknameEditor current={member.nickname} />
 
       <form action={logoutAction} className="pt-2 text-center">
         <button className="text-xs text-slate-400 underline">この端末からログアウト</button>

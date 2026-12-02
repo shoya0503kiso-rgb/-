@@ -8,10 +8,10 @@ import { UserError } from "./errors";
 import { applyPointDay, changePoints } from "./points";
 import { getRankTiers, getSettings, rankFor } from "./settings";
 
-/** その営業日のチェックインコード（日替わり。qrSalt を変えると即座に変わる） */
-export function checkinCode(date: string, salt: string) {
+/** お店のチェックインコード（ずっと同じ。管理画面で「QRを作り直す」と qrSalt が変わって新しいコードになる） */
+export function checkinCode(salt: string) {
   const secret = process.env.SESSION_SECRET ?? "";
-  const mac = createHmac("sha256", secret).update(`checkin:${salt}:${date}`).digest("base64url");
+  const mac = createHmac("sha256", secret).update(`checkin:${salt}`).digest("base64url");
   return mac.replace(/[^A-Za-z0-9]/g, "").slice(0, 12);
 }
 
@@ -34,7 +34,7 @@ export function checkinUrl(code: string) {
 export async function todayCheckin(now = new Date()) {
   const s = await getSettings();
   const date = businessDate(now, s.dayChangeHour);
-  const code = checkinCode(date, s.qrSalt);
+  const code = checkinCode(s.qrSalt);
   return { date, code, url: checkinUrl(code) };
 }
 
@@ -59,8 +59,8 @@ export async function checkIn(
 ): Promise<CheckinResult> {
   const s = await getSettings();
   const date = businessDate(now, s.dayChangeHour);
-  if (!code || !sameCode(code, checkinCode(date, s.qrSalt))) {
-    throw new UserError("このQRコードは使えません。お店のタブレットに表示されている今日のQRを読み取ってください");
+  if (!code || !sameCode(code, checkinCode(s.qrSalt))) {
+    throw new UserError("このQRコードは使えません。お店のQRを読み取ってください");
   }
   if (s.geoEnabled && s.geoLat != null && s.geoLng != null) {
     if (!geo) throw new UserError("位置情報をオンにしてから、もう一度読み取ってください");

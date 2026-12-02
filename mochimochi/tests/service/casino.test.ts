@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { adjustPoints } from "@/server/admin-ops";
-import { announceAt, buyLottery, lotteryView, markPassUsed, passFor, passWinners, settleLottery, slotChanceResult, spinSlot, winningNumber } from "@/server/casino";
+import { announceAt, buyLottery, drawWinningNumber, lotteryView, markPassUsed, passFor, passWinners, settleLottery, slotChanceResult, spinSlot, winningNumberFor } from "@/server/casino";
 import { prisma } from "@/server/db";
 import { getSettings } from "@/server/settings";
 import { buildReels, isTwoTwoTwo, lotteryRank, MAX_SLIP, pickOutcome, REEL_STRIPS, SLOT_SYMBOLS, slotReturnRate, STRIP_LEN } from "@/lib/slot";
@@ -144,7 +144,9 @@ describe("宝くじ", () => {
   it("選んだ番号で買う → 22時までは判定しない・番号も見せない → 22時を過ぎたらパス", async () => {
     const m = await makeMember();
     await adjustPoints(m.id, 100, "テスト", "admin", NIGHT);
-    const win = winningNumber("2026-11-20");
+    // テストでは、その抽選日の当選番号を先に決めておく（本物は発表の時刻に乱数で決まる）
+    const win = "4271";
+    await prisma.lotteryDraw.create({ data: { drawDate: "2026-11-20", winning: win } });
     const plat = `${(Number(win[0]) + 1) % 10}${win.slice(1)}`;
     const miss = `${win.slice(0, 3)}${(Number(win[3]) + 1) % 10}`;
     await buyLottery(m.id, [win, plat], NIGHT);
@@ -166,7 +168,7 @@ describe("宝くじ", () => {
     expect(await balance(m.id)).toBe(100 - 30);
   });
 
-  it("1日3枚まで・同じ番号は1枚まで・番号は4桁", async () => {
+  it("1日10枚まで（初期値）・同じ番号は1枚まで・番号は4桁", async () => {
     const m = await makeMember();
     await expect(buyLottery(m.id, ["1234"], NIGHT)).rejects.toThrow("ポイントが足りません");
     await adjustPoints(m.id, 1000, "テスト", "admin", NIGHT);
@@ -175,17 +177,18 @@ describe("宝くじ", () => {
     await expect(buyLottery(m.id, ["1111", "1111"], NIGHT)).rejects.toThrow("同じ番号");
     await buyLottery(m.id, ["1111"], NIGHT);
     await expect(buyLottery(m.id, ["1111"], NIGHT)).rejects.toThrow("もう買っています");
-    await buyLottery(m.id, ["2222", "3333"], NIGHT);
-    await expect(buyLottery(m.id, ["4444"], NIGHT)).rejects.toThrow("もう買えません");
+    await buyLottery(m.id, ["2222", "3333", "4444", "5555", "6666", "7777", "8888", "9999", "0000"], NIGHT);
+    await expect(buyLottery(m.id, ["0001"], NIGHT)).rejects.toThrow("もう買えません");
     // 次の日はまた買える（同じ番号でもよい）
     await expect(buyLottery(m.id, ["1111"], NEXT)).resolves.toHaveLength(1);
-    expect(await balance(m.id)).toBe(1000 - 40);
+    expect(await balance(m.id)).toBe(1000 - 11 * 10);
   });
 
   it("パスを使用済みにする（スタッフ）", async () => {
     const m = await makeMember();
     await adjustPoints(m.id, 100, "テスト", "admin", NIGHT);
-    await buyLottery(m.id, [winningNumber("2026-11-20")], NIGHT);
+    await prisma.lotteryDraw.create({ data: { drawDate: "2026-11-20", winning: "0815" } });
+    await buyLottery(m.id, ["0815"], NIGHT);
     await settleLottery(m.id, jst("2026-11-21 23:00"));
     const [row] = await passWinners();
     expect(row).toMatchObject({ pass: "VIP", passUsedAt: null });
@@ -193,5 +196,31 @@ describe("宝くじ", () => {
     expect((await lotteryView(m.id, jst("2026-11-21 23:00"))).passes).toHaveLength(0);
     await markPassUsed(row.id, "admin", false);
     expect((await passWinners())[0].passUsedAt).toBeNull();
+  });
+});
+
+describe("宝くじの当選番号はほんとうにランダム", () => {
+  it("0000〜9999 がかたよらずに出る（1つの番号が当たるのは 約1万回に1回）", () => {
+    const N = 200_000;
+    const counts = new Map<string, number>();
+    const firstDigit = Array(10).fill(0);
+    for (let i = 0; i < N; i++) {
+      const w = drawWinningNumber();
+      expect(w).toMatch(/^\d{4}$/);
+      counts.set(w, (counts.get(w) ?? 0) + 1);
+      firstDigit[Number(w[0])]++;
+    }
+    // 決まった番号（例：1234）が当たる回数は、平均 N/10000 = 20回くらい
+    expect(counts.get("1234") ?? 0).toBeLessThan(45);
+    expect(Math.max(...counts.values())).toBeLessThan(50);
+    for (const c of firstDigit) expect(Math.abs(c - N / 10) / (N / 10)).toBeLessThan(0.03);
+  });
+
+  it("番号は発表のあとで初めて決まり、一度決まったら変わらない。同時に開かれても1つだけ", async () => {
+    expect(await prisma.lotteryDraw.count()).toBe(0);
+    const results = await Promise.all(Array.from({ length: 5 }, () => winningNumberFor("2026-12-24")));
+    expect(new Set(results).size).toBe(1);
+    expect(await winningNumberFor("2026-12-24")).toBe(results[0]);
+    expect(await prisma.lotteryDraw.count()).toBe(1);
   });
 });

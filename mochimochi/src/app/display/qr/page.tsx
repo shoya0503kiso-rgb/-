@@ -1,6 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
 import { IMG } from "@/lib/brand-images";
-import { formatDate } from "@/lib/time";
 import { todayCheckin } from "@/server/checkin";
 import { qrSvg } from "@/server/qr";
 import { getBrand, getSettings } from "@/server/settings";
@@ -14,7 +13,7 @@ function keyMatches(a: string, b: string) {
   return b.length > 0 && x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** 店内タブレット用：今日のチェックインQRを大きく表示（スタッフのログイン不要。URLのキーで保護） */
+/** 店内タブレット用：チェックインQRを大きく表示（スタッフのログイン不要。URLのキーで保護） */
 export default async function QrDisplay({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
   const { k = "" } = await searchParams;
   const s = await getSettings();
@@ -37,7 +36,7 @@ export default async function QrDisplay({ searchParams }: { searchParams: Promis
         <p className="text-lg font-bold text-slate-700">スマホのカメラで読み取ってね！</p>
       </div>
       <p className="text-sm text-slate-500">
-        {formatDate(today.date)} のQR ・ スタンプ＋{brand.pointName}がもらえます（1日1回）
+        スタンプ＋{brand.pointName}がもらえます（1日1回）
       </p>
     </main>
   );

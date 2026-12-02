@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac } from "node:crypto";
+import { createHmac, randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import type { Rng } from "@/lib/games";
 import { buildReels, isTwoTwoTwo, lotteryRank, pickOutcome, slotPayout, type SlotPays } from "@/lib/slot";
@@ -108,10 +108,42 @@ export function passFor(rank: number): LotteryPass | null {
   return rank === 1 ? "VIP" : rank === 2 ? "PLATINUM" : null;
 }
 
-/** その抽選日の当選番号（4桁）。発表の時刻までは使わない */
-export function winningNumber(drawDate: string) {
+/**
+ * 当選番号を決める本当の乱数（0000〜9999 のどれも 1/10,000）。
+ * 前もって計算できないように、秘密の鍵や日付からは作らない
+ */
+export function drawWinningNumber() {
+  return String(randomInt(0, 10000)).padStart(4, "0");
+}
+
+/** この変更より前に発表済みだった抽選日の当選番号（前の作り方。すでに判定した券と合わせるためだけに使う） */
+function legacyWinningNumber(drawDate: string) {
   const mac = createHmac("sha256", process.env.SESSION_SECRET ?? "").update(`lottery:${drawDate}`).digest();
   return String(mac.readUInt32BE(0) % 10000).padStart(4, "0");
+}
+
+/**
+ * その抽選日の当選番号。**発表の時刻を過ぎてから**呼ぶこと（呼んだ時点で番号が決まる）。
+ * 最初に呼ばれたときに本当の乱数で決めて保存し、以後はずっとその番号。
+ * 発表前には番号がどこにも存在しないので、お店の人も含めて誰も前もって知れない。
+ * お客さんごと・券ごとに当たりやすくする仕組みは無い（4桁一致は1枚あたり 1/10,000、下3桁だけ一致は 9/10,000）
+ */
+export async function winningNumberFor(drawDate: string) {
+  const saved = await prisma.lotteryDraw.findUnique({ where: { drawDate } });
+  if (saved) return saved.winning;
+  // 前の作り方ですでに判定した券がある日は、その番号に合わせる
+  const legacy = await prisma.lotteryTicket.count({ where: { drawDate, settledAt: { not: null } } });
+  const winning = legacy > 0 ? legacyWinningNumber(drawDate) : drawWinningNumber();
+  try {
+    await prisma.lotteryDraw.create({ data: { drawDate, winning } });
+    return winning;
+  } catch (e) {
+    // 同時に開かれて、先に別の人が決めていたらそちらを使う（番号は1つだけ）
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return (await prisma.lotteryDraw.findUniqueOrThrow({ where: { drawDate } })).winning;
+    }
+    throw e;
+  }
 }
 
 /** 発表の時刻：買った営業日の次の日の drawHour 時（JST） */
@@ -164,7 +196,7 @@ export async function settleLottery(memberId: string, now = new Date()) {
   let settled = 0;
   for (const t of open) {
     if (now < announceAt(t.drawDate, s.lotteryDrawHour)) continue;
-    const rank = lotteryRank(t.number, winningNumber(t.drawDate));
+    const rank = lotteryRank(t.number, await winningNumberFor(t.drawDate));
     const pass = passFor(rank);
     const r = await prisma.lotteryTicket.updateMany({ where: { id: t.id, settledAt: null }, data: { settledAt: now, rank, pass } });
     if (r.count === 1) {
@@ -186,7 +218,7 @@ export async function lotteryView(memberId: string, now = new Date()) {
   ]);
   const byDate = new Map<string, typeof tickets>();
   for (const t of tickets) byDate.set(t.drawDate, [...(byDate.get(t.drawDate) ?? []), t]);
-  const draws = [...byDate.entries()].map(([date, ts]) => {
+  const draws = await Promise.all([...byDate.entries()].map(async ([date, ts]) => {
     const at = announceAt(date, s.lotteryDrawHour);
     const revealed = now >= at;
     return {
@@ -194,10 +226,10 @@ export async function lotteryView(memberId: string, now = new Date()) {
       announceAt: at.toISOString(),
       revealed,
       // 発表前の当選番号は渡さない
-      winning: revealed ? winningNumber(date) : null,
+      winning: revealed ? await winningNumberFor(date) : null,
       tickets: ts.map((t) => ({ id: t.id, number: t.number, rank: revealed ? (t.rank ?? 0) : null, pass: revealed ? (t.pass as LotteryPass | null) : null })),
     };
-  });
+  }));
   return {
     enabled: s.lotteryEnabled,
     price: s.lotteryPrice,

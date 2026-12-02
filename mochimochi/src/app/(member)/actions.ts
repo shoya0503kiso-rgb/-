@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { redeem } from "@/server/admin-ops";
 import { buyLottery, slotChanceResult, spinSlot } from "@/server/casino";
 import { checkIn, type CheckinResult } from "@/server/checkin";
 import { runAction, type ActionResult } from "@/server/errors";
-import { logoutMember, requireMemberForAction } from "@/server/member-auth";
+import { cleanNickname, logoutMember, requireMemberForAction } from "@/server/member-auth";
+import { prisma } from "@/server/db";
 import { recordTaps } from "@/server/mochi";
 
 export async function checkinAction(code: string, geo: { lat: number; lng: number } | null): Promise<ActionResult<CheckinResult>> {
@@ -47,15 +47,17 @@ export async function buyLotteryAction(numbers: string[]) {
   });
 }
 
-export async function redeemAction(rewardId: string) {
-  return runAction(async () => {
-    const m = await requireMemberForAction();
-    await redeem(m.id, String(rewardId));
-    revalidatePath("/rewards");
-  }, "交換しました。下のチケットをスタッフに見せてください");
-}
-
 export async function logoutAction() {
   await logoutMember();
   redirect("/join");
+}
+
+/** 自分のニックネームを変える */
+export async function updateNicknameAction(nickname: string) {
+  return runAction(async () => {
+    const m = await requireMemberForAction();
+    await prisma.member.update({ where: { id: m.id }, data: { nickname: cleanNickname(String(nickname ?? "")) } });
+    revalidatePath("/me");
+    revalidatePath("/ranking");
+  });
 }

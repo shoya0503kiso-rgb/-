@@ -7,10 +7,10 @@ import { today } from "@/server/settings";
 
 export default async function AdminHome() {
   const date = await today();
-  const [visits, members, pending, pointDay, events, plays] = await Promise.all([
+  const [visits, members, lineMembers, pointDay, events, plays] = await Promise.all([
     prisma.visit.findMany({ where: { businessDate: date }, include: { member: true }, orderBy: { createdAt: "desc" } }),
     prisma.member.count({ where: { active: true } }),
-    prisma.redemption.count({ where: { status: "pending" } }),
+    prisma.member.count({ where: { lineUserId: { not: null } } }),
     prisma.pointDay.findUnique({ where: { date } }),
     prisma.event.findMany({ where: { date: { gte: date } }, orderBy: [{ date: "asc" }, { startTime: "asc" }], take: 5 }),
     prisma.slotSpin.count({ where: { businessDate: date } }),
@@ -33,7 +33,7 @@ export default async function AdminHome() {
         <Stat label="今日の来店" value={`${visits.length}人`} />
         <Stat label="今日のスロット" value={`${plays}回`} />
         <Stat label="会員数" value={`${members}人`} href="/admin/members" />
-        <Stat label="交換チケット（未処理）" value={`${pending}件`} href="/admin/rewards" tone={pending ? "alert" : "default"} />
+        <Stat label="LINE連携済み" value={`${lineMembers}人`} href="/admin/members" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="今日チェックインした人">
