@@ -128,12 +128,12 @@ describe("スロット", () => {
 });
 
 describe("宝くじ", () => {
-  it("等の判定は下の桁から。4桁=VIP、下3桁=プラチナ", () => {
+  it("等の判定は下の桁から。4桁=VIP、下3桁=プラチナ、下2桁=ラッキー", () => {
     expect(lotteryRank("1234", "1234")).toBe(1);
     expect(lotteryRank("9234", "1234")).toBe(2);
     expect(lotteryRank("9934", "1234")).toBe(3);
     expect(lotteryRank("1239", "1234")).toBe(0);
-    expect([1, 2, 3, 4, 0].map(passFor)).toEqual(["VIP", "PLATINUM", null, null, null]);
+    expect([1, 2, 3, 4, 0].map(passFor)).toEqual(["VIP", "PLATINUM", "LUCKY", null, null]);
   });
 
   it("発表は買った日の次の日の22時（JST）", () => {

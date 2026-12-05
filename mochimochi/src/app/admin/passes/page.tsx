@@ -12,7 +12,7 @@ export default async function PassesPage() {
     <div className="space-y-4">
       <PageHeader
         title="宝くじのパス"
-        description="宝くじで当たったパス（4桁一致＝VIPパス、下3桁一致＝プラチナパス）。お客さんがお店で見せたら「使用済み」にしてください。パスの内容はお客さんのアプリには出していません"
+        description="宝くじで当たったパス（4桁一致＝VIPパス、下3桁一致＝プラチナパス、下2桁一致＝ラッキーパス）。お客さんがお店で見せたら「使用済み」にしてください。パスの内容はお客さんのアプリには出していません"
       />
       <Card>
         {rows.length === 0 ? (
@@ -34,7 +34,7 @@ export default async function PassesPage() {
                 {rows.map((r) => (
                   <tr key={r.id} className={r.passUsedAt ? "opacity-50" : ""}>
                     <td className={td}>
-                      <Badge color={r.pass === "VIP" ? "amber" : "gray"}>{PASS_LABEL[r.pass as LotteryPass]}</Badge>
+                      <Badge color={r.pass === "VIP" ? "amber" : r.pass === "LUCKY" ? "green" : "gray"}>{PASS_LABEL[r.pass as LotteryPass]}</Badge>
                     </td>
                     <td className={td}>
                       <Link href={`/admin/members/${r.member.id}`} className="font-bold text-rose-700 hover:underline">
