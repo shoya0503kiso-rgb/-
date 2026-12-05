@@ -282,7 +282,7 @@ function NumbersForm({ numbers: n, lineEnabled }: { numbers: Numbers; lineEnable
           <NumField name="lotteryPrice" label="1枚の値段（pt）" value={n.lotteryPrice} />
           <NumField name="lotteryMaxTickets" label="1日に買える枚数" value={n.lotteryMaxTickets} hint="同じ番号は1枚まで" />
           <NumField name="lotteryDrawHour" label="発表の時刻（時）" value={n.lotteryDrawHour} hint="買った日の次の日のこの時刻に発表（22 → 22:00）" />
-          <p className="text-xs text-slate-500 sm:col-span-2">当たり：4桁一致 → VIPパス／下3桁一致 → プラチナパス（「宝くじパス」画面で確認・使用済みにする）</p>
+          <p className="text-xs text-slate-500 sm:col-span-2">当たり：4桁一致 → VIPパス／下3桁一致 → プラチナパス／下2桁一致 → ラッキーパス（「宝くじパス」画面で確認・使用済みにする）</p>
         </Section>
         <Section title="チェックインの位置情報チェック（任意）">
           <label className="flex items-center gap-2 text-sm sm:col-span-2">

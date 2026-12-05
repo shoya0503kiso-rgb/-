@@ -100,12 +100,12 @@ export async function slotChanceResult(memberId: string, spinId: string, stops: 
 
 // ───── 宝くじ ─────
 
-export type LotteryPass = "VIP" | "PLATINUM";
-export const PASS_LABEL: Record<LotteryPass, string> = { VIP: "VIPパス", PLATINUM: "プラチナパス" };
+export type LotteryPass = "VIP" | "PLATINUM" | "LUCKY";
+export const PASS_LABEL: Record<LotteryPass, string> = { VIP: "VIPパス", PLATINUM: "プラチナパス", LUCKY: "ラッキーパス" };
 
-/** 4桁一致 = VIPパス、下3桁一致 = プラチナパス。それ以外は外れ */
+/** 4桁一致 = VIPパス、下3桁一致 = プラチナパス、下2桁一致 = ラッキーパス。それ以外は外れ */
 export function passFor(rank: number): LotteryPass | null {
-  return rank === 1 ? "VIP" : rank === 2 ? "PLATINUM" : null;
+  return rank === 1 ? "VIP" : rank === 2 ? "PLATINUM" : rank === 3 ? "LUCKY" : null;
 }
 
 /**

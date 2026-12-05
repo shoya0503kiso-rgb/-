@@ -109,11 +109,13 @@ export default async function MyPage() {
             {passes.map((p) => (
               <span
                 key={p.id}
-                className={
+                className={`rounded-xl px-3 py-1.5 text-sm font-black ${
                   p.pass === "VIP"
-                    ? "rounded-xl bg-gradient-to-r from-amber-300 to-yellow-500 px-3 py-1.5 text-sm font-black text-amber-950"
-                    : "rounded-xl bg-gradient-to-r from-slate-200 to-slate-400 px-3 py-1.5 text-sm font-black text-slate-800"
-                }
+                    ? "bg-gradient-to-r from-amber-300 to-yellow-500 text-amber-950"
+                    : p.pass === "PLATINUM"
+                      ? "bg-gradient-to-r from-slate-200 to-slate-400 text-slate-800"
+                      : "bg-gradient-to-r from-emerald-300 to-teal-400 text-emerald-950"
+                }`}
               >
                 {PASS_LABEL[p.pass as LotteryPass]}
               </span>

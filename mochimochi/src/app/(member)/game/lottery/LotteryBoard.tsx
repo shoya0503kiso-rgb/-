@@ -10,9 +10,9 @@ import { Confetti, useReducedMotion, wait } from "../fx";
 import { useSfx } from "../sfx";
 
 // とらんぷちゃん宝くじ。4桁を自分で選んで買う → 次の日の22時にとらんぷちゃんが発表。
-// 4桁ぜんぶ一致で VIPパス、下3桁一致でプラチナパス（中身はアプリには出さない）
+// 4桁ぜんぶ一致で VIPパス、下3桁一致でプラチナパス、下2桁一致でラッキーパス（中身はアプリには出さない）
 
-type Pass = "VIP" | "PLATINUM";
+type Pass = "VIP" | "PLATINUM" | "LUCKY";
 type Draw = {
   date: string;
   announceAt: string;
@@ -33,7 +33,14 @@ type View = {
   passes: { id: string; pass: Pass; drawDate: string; number: string }[];
 };
 
-const PASS_LABEL: Record<Pass, string> = { VIP: "VIPパス", PLATINUM: "プラチナパス" };
+const PASS_LABEL: Record<Pass, string> = { VIP: "VIPパス", PLATINUM: "プラチナパス", LUCKY: "ラッキーパス" };
+const PASS_STYLE: Record<Pass, string> = {
+  VIP: "bg-gradient-to-r from-amber-300 to-yellow-500 text-amber-950",
+  PLATINUM: "bg-gradient-to-r from-slate-200 to-slate-400 text-slate-800",
+  LUCKY: "bg-gradient-to-r from-emerald-300 to-teal-400 text-emerald-950",
+};
+/** パスの強さ（大きいほど上） */
+const PASS_LEVEL: Record<Pass, number> = { VIP: 3, PLATINUM: 2, LUCKY: 1 };
 const FACE = "/brand/slot-trump.webp";
 
 function whenText(iso: string) {
@@ -70,7 +77,7 @@ function PassBadge({ pass }: { pass: Pass }) {
     <span
       className={cx(
         "inline-block -rotate-12 rounded-lg px-2 py-1 text-center text-sm font-black whitespace-nowrap shadow",
-        pass === "VIP" ? "bg-gradient-to-r from-amber-300 to-yellow-500 text-amber-950" : "bg-gradient-to-r from-slate-200 to-slate-400 text-slate-800",
+        PASS_STYLE[pass],
       )}
     >
       {PASS_LABEL[pass]}
@@ -288,6 +295,13 @@ export function LotteryBoard({ view, pointName, characterName }: { view: View; p
             </span>
             <PassBadge pass="PLATINUM" />
           </li>
+          <li className="flex items-center justify-between gap-2">
+            <span>
+              当選番号と下2桁が同じ
+              <span className="block text-[11px] text-slate-400">1枚あたり 約110分の1</span>
+            </span>
+            <PassBadge pass="LUCKY" />
+          </li>
         </ul>
         <p className="mt-3 text-xs text-slate-500">
           買った日の次の日 {view.drawHour}:00 に発表。1日{view.max}枚まで、同じ番号は1枚までです。当選番号は発表の時刻に 0000〜9999 からまったくランダムに決まります（それまでは番号がどこにも無いので、お店の人も前もって知ることはできません）
@@ -416,7 +430,11 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
       alive.current = false;
     };
   }, [draw.date]);
-  const best: Pass | null = draw.tickets.some((t) => t.pass === "VIP") ? "VIP" : draw.tickets.some((t) => t.pass === "PLATINUM") ? "PLATINUM" : null;
+  // いちばん強いパス（VIP ＞ プラチナ ＞ ラッキー）
+  const best: Pass | null = draw.tickets.reduce<Pass | null>((b, t) => {
+    const p = t.pass as Pass | null;
+    return p && (!b || PASS_LEVEL[p] > PASS_LEVEL[b]) ? p : b;
+  }, null);
   const stillIn = (n: number) => draw.tickets.filter((t) => matchedFromRight(t.number, winning, n) === n).length;
 
   function finish() {
@@ -431,7 +449,7 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
     if (best) {
       sfx.kira();
       setTimeout(() => alive.current && sfx.yatta(), 450);
-      setLine(best === "VIP" ? "4桁ぜんぶ！ VIPパスだよ！" : "下3桁そろった！ プラチナパスだよ！");
+      setLine(best === "VIP" ? "4桁ぜんぶ！ VIPパスだよ！" : best === "PLATINUM" ? "下3桁そろった！ プラチナパスだよ！" : "下2桁そろった！ ラッキーパスだよ！");
       if (!reduced) setParty((p) => p + 1);
     } else {
       sfx.powan();
@@ -468,14 +486,15 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
       // めくった結果で、とらんぷちゃんのひとこと
       if (n < 4) {
         if (left === 0) {
-          setLine("あれれ…");
+          // 3枚目でプラチナはならなくても、下2桁そろった券があればラッキーは確定
+          setLine(n === 3 && stillIn(2) > 0 ? "プラチナはならず…でもラッキーは確定！" : "あれれ…");
         } else if (n === 3) {
           setLine("下3桁そろった券がある！ プラチナ確定…あと1枚！");
           setReach(true);
           reachRef.current = true;
           setTimeout(() => !skip.current && alive.current && sfx.doki(), 250);
         } else {
-          setLine(n === 1 ? "1の位、そろった券があるよ！" : "まだ当たるかも…！");
+          setLine(n === 1 ? "1の位、そろった券があるよ！" : "下2桁そろった券がある！ ラッキー確定…まだいけるかも！");
         }
       }
       // 当たりの望みがある間は少しためる。望みがなくなったら、さっさと進める
@@ -526,7 +545,7 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
               <div className="lot-face lot-back" aria-hidden={open}>
                 ♥
               </div>
-              <div className={cx("lot-face lot-front", stage === "shown" && best && i >= (best === "VIP" ? 0 : 1) && "lot-front-win")} aria-hidden={!open}>
+              <div className={cx("lot-face lot-front", stage === "shown" && best && i >= 4 - (best === "VIP" ? 4 : best === "PLATINUM" ? 3 : 2) && "lot-front-win")} aria-hidden={!open}>
                 {d}
               </div>
             </div>
@@ -563,7 +582,7 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
       {stage === "shown" && best && (
         <div className="fx-rise mt-3 text-center">
           <div className="text-lg font-black text-amber-600">おめでとう！</div>
-          <div className="fx-slam mt-1 text-4xl font-black tracking-tight text-amber-500 drop-shadow-[0_3px_0_#92400e]">{best === "VIP" ? "VIP!!" : "PLATINUM!!"}</div>
+          <div className="fx-slam mt-1 text-4xl font-black tracking-tight text-amber-500 drop-shadow-[0_3px_0_#92400e]">{best === "VIP" ? "VIP!!" : best === "PLATINUM" ? "PLATINUM!!" : "LUCKY!!"}</div>
           <div className="relative mt-2 inline-block text-3xl font-black">
             {!reduced && <span className="lot-rays" aria-hidden />}
             <span className="fx-stamp relative inline-block">
@@ -579,14 +598,15 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
         <div className="mt-4 space-y-2">
           {draw.tickets.map((t) => {
             const m = stage === "shown" ? (t.rank ? 5 - t.rank : 0) : matchedFromRight(t.number, winning, opened);
-            const out = stage === "opening" && opened > 0 && m < opened;
+            // うすくするのは、もうどのパスにも届かない券だけ（下2桁そろっていればラッキー以上は確定）
+            const out = stage === "opening" && opened > 0 && m < opened && m < 2;
             return (
               <Ticket key={t.id} number={t.number} sub={`${formatDate(draw.date)}に購入`} match={m} pass={stage === "shown" ? t.pass : null} done={stage === "shown"} out={out} />
             );
           })}
         </div>
       )}
-      {party > 0 && <Confetti key={`party-${party}`} gold={best === "VIP"} count={best === "VIP" ? 80 : 50} />}
+      {party > 0 && <Confetti key={`party-${party}`} gold={best === "VIP"} count={best === "VIP" ? 80 : best === "PLATINUM" ? 50 : 30} />}
     </section>
   );
 }
