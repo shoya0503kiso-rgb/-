@@ -5,7 +5,7 @@ import { cx } from "@/components/ui";
 import { IMG } from "@/lib/brand-images";
 import { addMonths, formatMonth, isValidMonth, monthOf } from "@/lib/time";
 import { requireMember } from "@/server/member-auth";
-import { gameRanking, submarineRanking } from "@/server/rankings";
+import { GAME_RULE, gameRanking, submarineRanking } from "@/server/rankings";
 import { getSettings, today, visibleRankings } from "@/server/settings";
 
 export const dynamic = "force-dynamic";
@@ -42,17 +42,20 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">ランキング</h1>
-      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-rose-100">
-        {/* 絵は白い背景なので、切らずに全部見せる */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={tabInfo.img} alt="" className="mx-auto max-h-72 w-full object-contain" />
-      </div>
       <div className={cx("grid gap-1 rounded-2xl bg-white p-1 ring-1 ring-rose-100", ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"][tabs.length])}>
         {tabs.map((t) => (
           <Link key={t.key} href={href(t.key, month === "all" && t.key === "submarine" ? current : month)} className={cx("rounded-xl py-2 text-center text-sm font-bold", tab === t.key ? "bg-rose-500 text-white" : "text-slate-600")}>
             {t.label}
           </Link>
         ))}
+      </div>
+      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-rose-100">
+        {/* 絵は白い背景なので、切らずに全部見せる */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={tabInfo.img} alt="" className="mx-auto max-h-52 w-full object-contain" />
+        <p className="border-t border-rose-50 px-3 py-2 text-center text-sm font-bold text-rose-700">
+          {tab === "submarine" ? "🍺 その月に飲んだサブマリンの杯数で競います" : tab === "darts" ? "🎯 その月にいちばん良かった1回の点数で競います" : "🃏 その月の点数の合計で競います"}
+        </p>
       </div>
 
       <div className="flex items-center justify-between text-sm">
@@ -87,10 +90,10 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
       )}
 
       <Panel>
-        <RankingTable rows={rows} unit={tab === "submarine" ? "杯" : "pt"} highlightId={member.id} />
+        <RankingTable rows={rows} unit={tab === "submarine" ? "杯" : GAME_RULE[tab].unit} highlightId={member.id} podium />
       </Panel>
       <p className="text-center text-xs text-slate-500">
-        {tab === "submarine" ? "サブマリンは毎月1日にリセットされます" : "大会・ゲームの順位に応じたポイントの合計です"}
+        {tab === "submarine" ? "サブマリンは毎月1日にリセットされます" : "点数はお店のスタッフが入れます。毎月1日から新しい月のランキングになります"}
       </p>
     </div>
   );

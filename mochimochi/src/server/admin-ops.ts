@@ -35,46 +35,53 @@ export async function adjustPoints(memberId: string, amount: number, note: strin
 
 // ───── ダーツ・ポーカーの結果 ─────
 
-export async function placePoints(game: GameKind) {
-  const rules = await prisma.placePointRule.findMany({ where: { game }, orderBy: { place: "asc" } });
-  return new Map(rules.map((r) => [r.place, r.points]));
-}
-
-/** 結果入力 → 順位に応じてポイント（＝ランキングの点数）を自動付与 */
-export async function createMatch(
-  input: { game: GameKind; date: string; title: string; entries: { memberId: string; place: number }[] },
+/**
+ * ダーツ・ポーカーの点数を1人分登録する。
+ * ランキングはこの点数で決まる（ダーツ＝その月のいちばん良かった1回、ポーカー＝その月の合計）。
+ * もちもちポイントは自動では付けない。points を入れたときだけ、その分を付与する（手入力）
+ */
+export async function recordScore(
+  input: { game: GameKind; date: string; memberId: string; score: number; points?: number; note?: string },
   adminId: string,
 ) {
   if (!isValidDate(input.date)) throw new UserError("日付を正しく入れてください");
-  const entries = input.entries.filter((e) => e.memberId);
-  if (entries.length === 0) throw new UserError("参加者を1人以上入れてください");
-  if (new Set(entries.map((e) => e.memberId)).size !== entries.length) throw new UserError("同じ会員が2回入っています");
-  if (entries.some((e) => !Number.isInteger(e.place) || e.place < 1 || e.place > 999)) throw new UserError("順位は1以上の数字で入れてください");
-  const table = await placePoints(input.game);
-  const label = `${GAME_LABEL[input.game]}${input.title ? `「${input.title}」` : ""}`;
+  if (!input.memberId) throw new UserError("会員を選んでください");
+  if (!Number.isInteger(input.score) || input.score < 0 || input.score > 9_999_999) throw new UserError("点数は0以上の整数で入れてください");
+  const points = input.points ?? 0;
+  if (!Number.isInteger(points) || points < 0 || points > 100_000) throw new UserError("ポイントは0以上の整数で入れてください");
+  const note = (input.note ?? "").trim().slice(0, 50);
+  const member = await prisma.member.findUnique({ where: { id: input.memberId } });
+  if (!member) throw new UserError("会員が見つかりません");
   return prisma.$transaction(async (tx) => {
-    const match = await tx.match.create({ data: { game: input.game, date: input.date, title: input.title.trim(), adminId } });
-    for (const e of entries) {
-      const points = table.get(e.place) ?? 0;
-      await tx.matchEntry.create({ data: { matchId: match.id, memberId: e.memberId, place: e.place, points } });
-      await changePoints(tx, { memberId: e.memberId, amount: points, kind: input.game, note: `${label} ${e.place}位`, businessDate: input.date, adminId });
+    const match = await tx.match.create({ data: { game: input.game, date: input.date, title: note, adminId } });
+    await tx.matchEntry.create({ data: { matchId: match.id, memberId: input.memberId, place: 1, score: input.score, points } });
+    if (points > 0) {
+      await changePoints(tx, {
+        memberId: input.memberId,
+        amount: points,
+        kind: input.game,
+        note: `${GAME_LABEL[input.game]} ${input.score.toLocaleString()}点${note ? `（${note}）` : ""}`,
+        businessDate: input.date,
+        adminId,
+      });
     }
     return match;
   });
 }
 
-/** 結果の取り消し（付与したポイントも戻す） */
+/** 点数の記録の取り消し（一緒に付与したポイントも戻す） */
 export async function deleteMatch(matchId: string, adminId: string, now = new Date()) {
   const date = await todayDate(now);
   await prisma.$transaction(async (tx) => {
     const match = await tx.match.findUnique({ where: { id: matchId }, include: { entries: true } });
-    if (!match) throw new UserError("結果が見つかりません");
+    if (!match) throw new UserError("記録が見つかりません");
     for (const e of match.entries) {
+      if (e.points === 0) continue;
       await changePoints(tx, {
         memberId: e.memberId,
         amount: -e.points,
         kind: match.game as GameKind,
-        note: `${GAME_LABEL[match.game as GameKind]}結果の取り消し（${match.date}）`,
+        note: `${GAME_LABEL[match.game as GameKind]}の点数の取り消し（${match.date}）`,
         businessDate: date,
         adminId,
       }).catch(() => {

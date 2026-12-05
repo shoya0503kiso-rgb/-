@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addSubmarine, adjustPoints, createMatch, deleteMatch, handleRedemption, redeem } from "@/server/admin-ops";
+import { addSubmarine, adjustPoints, deleteMatch, handleRedemption, recordScore, redeem } from "@/server/admin-ops";
 import { checkIn, checkinCode } from "@/server/checkin";
 import { prisma } from "@/server/db";
 import { verifyLineIdToken } from "@/server/line";
@@ -107,38 +107,53 @@ describe("もちもち連打", () => {
   });
 });
 
-describe("ランキング・結果入力", () => {
-  it("順位に応じてポイント付与・月間ランキング（同点は同順位）・取り消し", async () => {
+describe("ランキング・点数入力", () => {
+  it("ダーツは月のベスト、ポーカーは月の合計。同点は同順位・取り消し", async () => {
     const [a, b, c] = await Promise.all([makeMember("A"), makeMember("B"), makeMember("C")]);
-    const m1 = await createMatch({ game: "darts", date: "2026-10-30", title: "", entries: [{ memberId: a.id, place: 1 }, { memberId: b.id, place: 2 }, { memberId: c.id, place: 9 }] }, "admin");
-    await createMatch({ game: "darts", date: "2026-10-31", title: "", entries: [{ memberId: b.id, place: 2 }] }, "admin");
-    await createMatch({ game: "darts", date: "2026-11-01", title: "", entries: [{ memberId: c.id, place: 1 }] }, "admin");
+    const a1 = await recordScore({ game: "darts", date: "2026-10-30", memberId: a.id, score: 500 }, "admin");
+    await recordScore({ game: "darts", date: "2026-10-31", memberId: a.id, score: 650 }, "admin");
+    await recordScore({ game: "darts", date: "2026-10-31", memberId: b.id, score: 650 }, "admin");
+    await recordScore({ game: "darts", date: "2026-10-31", memberId: c.id, score: 300 }, "admin");
+    await recordScore({ game: "darts", date: "2026-11-01", memberId: c.id, score: 900 }, "admin");
     const oct = await gameRanking("darts", "2026-10");
     expect(oct.map((r) => [r.nickname, r.rank, r.value])).toEqual([
-      ["A", 1, 100],
-      ["B", 1, 100],
+      ["A", 1, 650],
+      ["B", 1, 650],
+      ["C", 3, 300],
     ]);
-    expect((await gameRanking("darts", "all")).find((r) => r.nickname === "C")?.value).toBe(100);
-    expect(await gameRanking("poker", "2026-10")).toEqual([]);
-    expect(await balance(a.id)).toBe(100);
-    await deleteMatch(m1.id, "admin", NIGHT);
+    expect((await gameRanking("darts", "all")).find((r) => r.nickname === "C")?.value).toBe(900);
+    // ポーカーは合計
+    await recordScore({ game: "poker", date: "2026-10-30", memberId: a.id, score: 120 }, "admin");
+    await recordScore({ game: "poker", date: "2026-10-31", memberId: a.id, score: 80 }, "admin");
+    await recordScore({ game: "poker", date: "2026-10-31", memberId: b.id, score: 150 }, "admin");
+    expect((await gameRanking("poker", "2026-10")).map((r) => [r.nickname, r.value])).toEqual([
+      ["A", 200],
+      ["B", 150],
+    ]);
+    // 点数だけではポイントは付かない
     expect(await balance(a.id)).toBe(0);
-    expect((await gameRanking("darts", "2026-10")).map((r) => r.nickname)).toEqual(["B"]);
+    // 取り消すとランキングからも消える
+    await deleteMatch(a1.id, "admin", NIGHT);
+    expect((await gameRanking("darts", "2026-10")).find((r) => r.nickname === "A")?.value).toBe(650);
   });
 
-  it("使ってしまったポイントがあると結果を取り消せない", async () => {
+  it("もちもちポイントは手入力した分だけ付く。取り消すと戻る。使ってしまっていたら取り消せない", async () => {
     const a = await makeMember("A");
-    const m1 = await createMatch({ game: "poker", date: "2026-10-30", title: "", entries: [{ memberId: a.id, place: 1 }] }, "admin");
+    const m1 = await recordScore({ game: "poker", date: "2026-10-30", memberId: a.id, score: 300, points: 100, note: "金曜トーナメント" }, "admin");
+    expect(await balance(a.id)).toBe(100);
     await adjustPoints(a.id, -60, "テスト", "admin", NIGHT);
     await expect(deleteMatch(m1.id, "admin", NIGHT)).rejects.toThrow("取り消せません");
-    expect(await prisma.match.count()).toBe(1);
-    expect(await balance(a.id)).toBe(40);
+    await adjustPoints(a.id, 60, "テスト", "admin", NIGHT);
+    await deleteMatch(m1.id, "admin", NIGHT);
+    expect(await balance(a.id)).toBe(0);
   });
 
-  it("同じ会員の重複・順位の不正は登録しない", async () => {
+  it("点数・日付・会員がおかしいと登録しない", async () => {
     const a = await makeMember("A");
-    await expect(createMatch({ game: "darts", date: "2026-10-30", title: "", entries: [{ memberId: a.id, place: 1 }, { memberId: a.id, place: 2 }] }, "x")).rejects.toThrow("2回");
-    await expect(createMatch({ game: "darts", date: "2026-13-01", title: "", entries: [{ memberId: a.id, place: 1 }] }, "x")).rejects.toThrow("日付");
+    await expect(recordScore({ game: "darts", date: "2026-10-30", memberId: a.id, score: -1 }, "x")).rejects.toThrow("点数");
+    await expect(recordScore({ game: "darts", date: "2026-10-30", memberId: a.id, score: 1.5 }, "x")).rejects.toThrow("点数");
+    await expect(recordScore({ game: "darts", date: "2026-13-01", memberId: a.id, score: 1 }, "x")).rejects.toThrow("日付");
+    await expect(recordScore({ game: "darts", date: "2026-10-30", memberId: "nope", score: 1 }, "x")).rejects.toThrow("会員");
   });
 
   it("サブマリンは月ごと。0杯からは減らせない", async () => {

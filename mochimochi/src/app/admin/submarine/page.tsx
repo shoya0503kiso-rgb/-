@@ -11,11 +11,11 @@ export default async function SubmarinePage() {
   const rows = await submarineRanking(month);
   return (
     <div className="space-y-4">
-      <PageHeader title={`サブマリンカウンター（${formatMonth(month)}）`} description="飲んだ会員を選んで「＋1」。間違えたら「−1」。月が変わるとリセットされます" />
-      <Card>
+      <PageHeader title={`サブマリンカウンター（${formatMonth(month)}）`} description="サブマリンを飲んだ人を選ぶと1杯足されます。月が変わると0杯にもどります" />
+      <SubmarineBoard rows={rows.map((r) => ({ id: r.memberId, nickname: r.nickname, count: r.value, rank: r.rank }))} />
+      <Card title="お客さんの画面に出す">
         <RankingToggle kind="submarine" visible={s.rankingSubmarineEnabled} />
       </Card>
-      <SubmarineBoard rows={rows.map((r) => ({ id: r.memberId, nickname: r.nickname, count: r.value, rank: r.rank }))} />
     </div>
   );
 }

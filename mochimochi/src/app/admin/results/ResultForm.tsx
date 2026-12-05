@@ -3,82 +3,124 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MemberPicker, type PickedMember } from "@/components/admin/MemberPicker";
-import { Alert, Button, Card, Field, Input, cx } from "@/components/ui";
-import { createMatchAction, deleteMatchAction } from "./actions";
+import { Alert, Button, Card, cx } from "@/components/ui";
+import { formatMemberNo } from "@/lib/member-no";
+import { deleteMatchAction, recordScoreAction } from "./actions";
 
-type Row = PickedMember & { place: number };
-type Table = Record<"darts" | "poker", { place: number; points: number }[]>;
+const GAMES = {
+  darts: { icon: "🎯", label: "ダーツ", rule: "今月いちばん良かった1回の点数で順位が決まります（何回入れてもOK。ベストが使われます）" },
+  poker: { icon: "🃏", label: "ポーカー", rule: "今月の点数の合計で順位が決まります（遊ぶたびに入れてください）" },
+} as const;
+type Game = keyof typeof GAMES;
 
-export function ResultForm({ today, table }: { today: string; table: Table }) {
+/** 点数を1人ずつ入れる。会員を選ぶ → 点数 → 登録 */
+export function ScoreForm({ game, today }: { game: Game; today: string }) {
   const router = useRouter();
-  const [game, setGame] = useState<"darts" | "poker">("darts");
+  const [member, setMember] = useState<PickedMember | null>(null);
+  const [score, setScore] = useState("");
+  const [points, setPoints] = useState("");
+  const [note, setNote] = useState("");
   const [date, setDate] = useState(today);
-  const [title, setTitle] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
-  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const pts = new Map(table[game].map((r) => [r.place, r.points]));
+  const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const g = GAMES[game];
 
   async function submit() {
+    if (!member) return setMsg({ kind: "error", text: "会員を選んでください" });
+    if (score.trim() === "") return setMsg({ kind: "error", text: "点数を入れてください" });
     setBusy(true);
-    const res = await createMatchAction({ game, date, title, entries: rows.map((r) => ({ memberId: r.id, place: r.place })) });
+    const res = await recordScoreAction({ game, date, memberId: member.id, score: Number(score), points: Number(points || 0), note });
     setBusy(false);
-    setMsg(res.ok ? { kind: "success", text: res.message! } : { kind: "error", text: res.error });
-    if (res.ok) {
-      setRows([]);
-      setTitle("");
-      router.refresh();
-    }
+    if (!res.ok) return setMsg({ kind: "error", text: res.error });
+    setMsg({
+      kind: "success",
+      text: `${member.nickname} さん：${g.label} ${Number(score).toLocaleString()}点 を登録しました${Number(points) > 0 ? `（${Number(points).toLocaleString()}pt 付与）` : ""}`,
+    });
+    setMember(null);
+    setScore("");
+    setPoints("");
+    setNote("");
+    router.refresh();
   }
 
   return (
-    <Card title="結果を登録">
+    <Card title={`${g.icon} ${g.label}の点数を入れる`}>
       <div className="space-y-4">
+        <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{g.rule}</p>
         {msg && <Alert kind={msg.kind}>{msg.text}</Alert>}
-        <div className="flex gap-2">
-          {(["darts", "poker"] as const).map((g) => (
-            <button key={g} type="button" onClick={() => setGame(g)} className={cx("flex-1 rounded-lg py-2 font-bold", game === g ? "bg-rose-500 text-white" : "bg-slate-100 text-slate-600")}>
-              {g === "darts" ? "🎯 ダーツ" : "🃏 ポーカー"}
-            </button>
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="日付">
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Field>
-          <Field label="大会名・メモ（任意）">
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例：金曜トーナメント" maxLength={50} />
-          </Field>
-        </div>
+
         <div>
-          <div className="mb-1 text-sm font-medium text-slate-700">参加者と順位（上から順に追加すると順位が自動で入ります）</div>
-          <ul className="mb-2 space-y-2">
-            {rows.map((r, i) => (
-              <li key={r.id} className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  value={r.place}
-                  onChange={(e) => setRows(rows.map((x, k) => (k === i ? { ...x, place: Number(e.target.value) } : x)))}
-                  className="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-center"
-                  aria-label="順位"
-                />
-                <span className="text-sm">位</span>
-                <span className="flex-1 truncate font-bold">{r.nickname}</span>
-                <span className="text-sm text-rose-600">+{pts.get(r.place) ?? 0}</span>
-                <button type="button" onClick={() => setRows(rows.filter((_, k) => k !== i))} className="px-2 text-slate-400 hover:text-red-600" aria-label="削除">
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
-          <MemberPicker exclude={rows.map((r) => r.id)} placeholder="参加者を追加（ニックネームで検索）" onPick={(m) => setRows([...rows, { ...m, place: rows.length + 1 }])} />
+          <div className="mb-1 text-sm font-bold text-slate-700">① 会員</div>
+          {member ? (
+            <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
+              <span className="font-mono text-xs text-slate-400">{formatMemberNo(member.memberNo)}</span>
+              <span className="flex-1 truncate text-lg font-bold">{member.nickname} さん</span>
+              <button type="button" onClick={() => setMember(null)} className="text-sm text-rose-600 underline">
+                選び直す
+              </button>
+            </div>
+          ) : (
+            <MemberPicker placeholder="ニックネーム・会員番号で検索して選ぶ" onPick={setMember} />
+          )}
         </div>
-        <Button onClick={submit} disabled={busy || rows.length === 0} className="w-full">
-          登録してポイント付与
+
+        <label className="block">
+          <span className="mb-1 block text-sm font-bold text-slate-700">② 点数</span>
+          <input
+            inputMode="numeric"
+            value={score}
+            onChange={(e) => setScore(e.target.value.replace(/[^0-9]/g, ""))}
+            placeholder="例：650"
+            className="w-full rounded-xl border border-slate-300 px-3 py-3 text-center text-3xl font-black tabular-nums focus:border-rose-400 focus:outline-none"
+          />
+        </label>
+
+        <details className="rounded-xl bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200">
+          <summary className="cursor-pointer font-bold text-slate-600">もちもちポイントもあげる・日付やメモ（任意）</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">あげるポイント（なしなら空のまま）</span>
+              <input
+                inputMode="numeric"
+                value={points}
+                onChange={(e) => setPoints(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="0"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">日付</span>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">メモ（大会名など）</span>
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={50} className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+            </label>
+          </div>
+        </details>
+
+        <Button onClick={submit} disabled={busy || !member || score === ""} className="w-full py-3 text-base">
+          ③ 登録する
         </Button>
       </div>
     </Card>
+  );
+}
+
+/** ダーツ / ポーカーの切り替え（大きいタブ） */
+export function GameTabs({ game }: { game: Game }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {(Object.keys(GAMES) as Game[]).map((k) => (
+        <a
+          key={k}
+          href={`/admin/results?g=${k}`}
+          className={cx("rounded-xl py-3 text-center text-lg font-black", k === game ? "bg-rose-500 text-white shadow" : "bg-white text-slate-600 ring-1 ring-slate-200")}
+        >
+          {GAMES[k].icon} {GAMES[k].label}
+        </a>
+      ))}
+    </div>
   );
 }
 
@@ -88,7 +130,7 @@ export function DeleteMatchButton({ id }: { id: string }) {
     <button
       className="text-xs text-slate-400 hover:text-red-600"
       onClick={async () => {
-        if (!confirm("この結果を取り消しますか？付与したポイントも戻します")) return;
+        if (!confirm("この点数を取り消しますか？（一緒にあげたポイントも戻します）")) return;
         const res = await deleteMatchAction(id);
         if (!res.ok) alert(res.error);
         router.refresh();
