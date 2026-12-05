@@ -486,7 +486,8 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
       // めくった結果で、とらんぷちゃんのひとこと
       if (n < 4) {
         if (left === 0) {
-          setLine("あれれ…");
+          // 3枚目でプラチナはならなくても、下2桁そろった券があればラッキーは確定
+          setLine(n === 3 && stillIn(2) > 0 ? "プラチナはならず…でもラッキーは確定！" : "あれれ…");
         } else if (n === 3) {
           setLine("下3桁そろった券がある！ プラチナ確定…あと1枚！");
           setReach(true);
@@ -597,7 +598,8 @@ function Result({ draw, sfx, reduced, characterName }: { draw: Draw; sfx: Return
         <div className="mt-4 space-y-2">
           {draw.tickets.map((t) => {
             const m = stage === "shown" ? (t.rank ? 5 - t.rank : 0) : matchedFromRight(t.number, winning, opened);
-            const out = stage === "opening" && opened > 0 && m < opened;
+            // うすくするのは、もうどのパスにも届かない券だけ（下2桁そろっていればラッキー以上は確定）
+            const out = stage === "opening" && opened > 0 && m < opened && m < 2;
             return (
               <Ticket key={t.id} number={t.number} sub={`${formatDate(draw.date)}に購入`} match={m} pass={stage === "shown" ? t.pass : null} done={stage === "shown"} out={out} />
             );
