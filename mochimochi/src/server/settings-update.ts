@@ -111,11 +111,3 @@ export async function updateRanks(input: unknown) {
 
 const placeSchema = z.array(int(0, 1000000, "ポイント")).max(50);
 
-/** 順位ごとのポイント（配列の i 番目 = i+1 位） */
-export async function updatePlacePoints(game: GameKind, input: unknown) {
-  const pts = parse(placeSchema, input);
-  await prisma.$transaction([
-    prisma.placePointRule.deleteMany({ where: { game } }),
-    prisma.placePointRule.createMany({ data: pts.map((points, i) => ({ game, place: i + 1, points })) }),
-  ]);
-}

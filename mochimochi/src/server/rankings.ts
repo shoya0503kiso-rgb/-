@@ -32,14 +32,26 @@ async function nicknames(ids: string[]) {
   return new Map(ms.map((m) => [m.id, m.nickname]));
 }
 
-/** ダーツ・ポーカー：期間内に獲得した順位ポイントの合計。month = "YYYY-MM" または "all" */
+/** ランキングの決め方（画面の説明にも使う） */
+export const GAME_RULE: Record<GameKind, { label: string; unit: string }> = {
+  darts: { label: "いちばん良かった1回の点数", unit: "点" },
+  poker: { label: "合計点", unit: "点" },
+};
+
+/**
+ * ダーツ・ポーカーのランキング。month = "YYYY-MM" または "all"（通算）。
+ * ダーツ＝期間中のベストスコア（いちばん良かった1回）、ポーカー＝期間中の合計点
+ */
 export async function gameRanking(game: GameKind, month: string) {
   const entries = await prisma.matchEntry.findMany({
     where: { match: { game, ...(month === "all" ? {} : { date: { startsWith: month } }) } },
-    select: { memberId: true, points: true },
+    select: { memberId: true, score: true },
   });
   const totals = new Map<string, number>();
-  for (const e of entries) totals.set(e.memberId, (totals.get(e.memberId) ?? 0) + e.points);
+  for (const e of entries) {
+    const cur = totals.get(e.memberId) ?? 0;
+    totals.set(e.memberId, game === "darts" ? Math.max(cur, e.score) : cur + e.score);
+  }
   const names = await nicknames([...totals.keys()]);
   return toRows(new Map([...totals].filter(([id]) => names.has(id))), names);
 }

@@ -37,8 +37,8 @@ async function main() {
     for (const [game, order] of [["darts", [1, 0, 4]], ["poker", [2, 4, 0]]] as const) {
       const match = await prisma.match.create({ data: { game, date: today, title: "デモ大会" } });
       for (const [k, idx] of order.entries()) {
-        const points = DEFAULT_PLACE_POINTS[game][k] ?? 0;
-        await prisma.matchEntry.create({ data: { matchId: match.id, memberId: members[idx].id, place: k + 1, points } });
+        const score = game === "darts" ? 800 - k * 120 : 300 - k * 80;
+        await prisma.matchEntry.create({ data: { matchId: match.id, memberId: members[idx].id, place: 1, score, points: 0 } });
       }
     }
     for (const [idx, n] of [[3, 7], [0, 3], [4, 2]]) {

@@ -6,7 +6,7 @@ import { getBrand, getRankTiers, getSettings } from "@/server/settings";
 import { SettingsForms } from "./SettingsForms";
 
 export default async function SettingsPage() {
-  const [s, brand, ranks, rules] = await Promise.all([getSettings(), getBrand(), getRankTiers(), prisma.placePointRule.findMany({ orderBy: { place: "asc" } })]);
+  const [s, brand, ranks] = await Promise.all([getSettings(), getBrand(), getRankTiers()]);
   return (
     <div className="space-y-4">
       <PageHeader title="設定" description="ロゴ・店名・ポイント量・ゲームの確率・ランクなど。数字はすべて仮の値なので、運用しながら調整してください" />
@@ -58,10 +58,6 @@ export default async function SettingsPage() {
           geoRadiusM: s.geoRadiusM,
         }}
         ranks={ranks.map((r) => ({ name: r.name, minVisits: r.minVisits, color: r.color }))}
-        placePoints={{
-          darts: rules.filter((r) => r.game === "darts").map((r) => r.points),
-          poker: rules.filter((r) => r.game === "poker").map((r) => r.points),
-        }}
         lineEnabled={lineLoginEnabled()}
       />
     </div>

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Alert, Button, Card, Field, Input, inputClass } from "@/components/ui";
 import { MOCHI_VOICES, playMochi, type MochiVoice } from "@/lib/mochi-voice";
 import { slotReturnRate } from "@/lib/slot";
-import { saveAssetAction, saveBrandAction, saveNumbersAction, savePlacePointsAction, saveRanksAction } from "./actions";
+import { saveAssetAction, saveBrandAction, saveNumbersAction, saveRanksAction } from "./actions";
 
 /** 管理画面の「▶ 試す」で使う、音を出す箱 */
 let previewCtx: AudioContext | undefined;
@@ -70,13 +70,11 @@ export function SettingsForms({
   brand,
   numbers,
   ranks,
-  placePoints,
   lineEnabled,
 }: {
   brand: Brand;
   numbers: Numbers;
   ranks: Rank[];
-  placePoints: { darts: number[]; poker: number[] };
   lineEnabled: boolean;
 }) {
   return (
@@ -84,7 +82,6 @@ export function SettingsForms({
       <BrandForm brand={brand} />
       <NumbersForm numbers={numbers} lineEnabled={lineEnabled} />
       <RanksForm initial={ranks} />
-      <PlacePointsForm initial={placePoints} />
     </div>
   );
 }
@@ -374,49 +371,6 @@ function RanksForm({ initial }: { initial: Rank[] }) {
             保存
           </Button>
         </div>
-      </div>
-    </Card>
-  );
-}
-
-function PlacePointsForm({ initial }: { initial: { darts: number[]; poker: number[] } }) {
-  const { run, busy, banner } = useRunner();
-  const [pts, setPts] = useState(initial);
-  return (
-    <Card title="ダーツ・ポーカーの順位ポイント">
-      <div className="space-y-4">
-        {banner}
-        <p className="text-xs text-slate-500">結果入力で付与されるポイントです（ランキングの点数にもなります）。ここにない順位は0ポイント</p>
-        {(["darts", "poker"] as const).map((g) => (
-          <div key={g}>
-            <div className="mb-1 font-bold">{g === "darts" ? "🎯 ダーツ" : "🃏 ポーカー"}</div>
-            <div className="flex flex-wrap gap-2">
-              {pts[g].map((p, i) => (
-                <label key={i} className="flex items-center gap-1 text-sm">
-                  {i + 1}位
-                  <input
-                    type="number"
-                    min={0}
-                    value={p}
-                    onChange={(e) => setPts({ ...pts, [g]: pts[g].map((x, k) => (k === i ? Number(e.target.value) : x)) })}
-                    className="w-20 rounded-lg border border-slate-300 px-2 py-1"
-                  />
-                </label>
-              ))}
-              <button type="button" className="text-sm text-rose-700" onClick={() => setPts({ ...pts, [g]: [...pts[g], 0] })}>
-                ＋順位
-              </button>
-              {pts[g].length > 0 && (
-                <button type="button" className="text-sm text-slate-400" onClick={() => setPts({ ...pts, [g]: pts[g].slice(0, -1) })}>
-                  −順位
-                </button>
-              )}
-            </div>
-            <Button size="sm" className="mt-2" disabled={busy} onClick={() => run(savePlacePointsAction(g, pts[g]))}>
-              {g === "darts" ? "ダーツ" : "ポーカー"}を保存
-            </Button>
-          </div>
-        ))}
       </div>
     </Card>
   );

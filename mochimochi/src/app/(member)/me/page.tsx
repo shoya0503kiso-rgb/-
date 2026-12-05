@@ -159,8 +159,8 @@ export default async function MyPage() {
       {(show.darts || show.poker || show.submarine) && (
         <Panel title={`${formatMonth(month)}のランキング`} action={<Link href="/ranking" className="text-sm text-rose-600">すべて見る ›</Link>}>
           <ul className="divide-y divide-slate-100 text-sm">
-            {show.darts && <RankLine label="🎯 ダーツ" r={ranks.darts} unit="pt" />}
-            {show.poker && <RankLine label="🃏 ポーカー" r={ranks.poker} unit="pt" />}
+            {show.darts && <RankLine label="🎯 ダーツ（ベスト）" r={ranks.darts} unit="点" />}
+            {show.poker && <RankLine label="🃏 ポーカー（合計）" r={ranks.poker} unit="点" />}
             {show.submarine && <RankLine label="🍺 サブマリン" r={ranks.submarine} unit="杯" />}
           </ul>
         </Panel>
@@ -207,7 +207,7 @@ function RankLine({ label, r, unit }: { label: string; r: { rank: number; value:
       <span>{label}</span>
       {r ? (
         <span>
-          <b className="text-lg text-rose-600">{r.rank}</b>位 <span className="text-xs text-slate-500">／{r.of}人（{r.value}{unit}）</span>
+          <b className="text-lg text-rose-600">{r.rank}</b>位 <span className="text-xs text-slate-500">／{r.of}人（{r.value.toLocaleString()}{unit}）</span>
         </span>
       ) : (
         <span className="text-xs text-slate-400">まだ記録なし</span>

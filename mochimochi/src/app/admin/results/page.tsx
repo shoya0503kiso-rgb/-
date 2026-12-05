@@ -1,53 +1,64 @@
 import { RankingToggle } from "@/components/admin/RankingToggle";
+import { RankingTable } from "@/components/RankingTable";
 import { Card, Empty, PageHeader } from "@/components/ui";
-import { formatDate } from "@/lib/time";
+import { formatDate, formatMonth, monthOf } from "@/lib/time";
 import { prisma } from "@/server/db";
-import { GAME_LABEL, type GameKind } from "@/server/rankings";
+import { GAME_LABEL, GAME_RULE, gameRanking, isGameKind, type GameKind } from "@/server/rankings";
 import { getSettings, today } from "@/server/settings";
-import { DeleteMatchButton, ResultForm } from "./ResultForm";
+import { DeleteMatchButton, GameTabs, ScoreForm } from "./ResultForm";
 
-export default async function ResultsPage() {
-  const [s, date, rules, matches] = await Promise.all([
-    getSettings(),
-    today(),
-    prisma.placePointRule.findMany({ orderBy: [{ game: "asc" }, { place: "asc" }] }),
-    prisma.match.findMany({ orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 30, include: { entries: { include: { member: true }, orderBy: { place: "asc" } } } }),
+export default async function ResultsPage({ searchParams }: { searchParams: Promise<{ g?: string }> }) {
+  const { g } = await searchParams;
+  const game: GameKind = g && isGameKind(g) ? g : "darts";
+  const [s, date] = await Promise.all([getSettings(), today()]);
+  const month = monthOf(date);
+  const [rows, recent] = await Promise.all([
+    gameRanking(game, month),
+    prisma.match.findMany({
+      where: { game },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take: 30,
+      include: { entries: { include: { member: true } } },
+    }),
   ]);
-  const table = { darts: [] as { place: number; points: number }[], poker: [] as { place: number; points: number }[] };
-  for (const r of rules) if (r.game === "darts" || r.game === "poker") table[r.game].push({ place: r.place, points: r.points });
+  const visible = game === "darts" ? s.rankingDartsEnabled : s.rankingPokerEnabled;
 
   return (
     <div className="space-y-4">
-      <PageHeader title="ダーツ・ポーカーの結果入力" description="順位を入れて登録すると、順位に応じたポイントが自動で付与され、ランキングに反映されます（順位ごとのポイントは「設定」で変更）" />
-      <Card title="ランキングの公開">
-        <div className="grid gap-x-6 sm:grid-cols-2">
-          <RankingToggle kind="darts" visible={s.rankingDartsEnabled} />
-          <RankingToggle kind="poker" visible={s.rankingPokerEnabled} />
-        </div>
-      </Card>
-      <ResultForm today={date} table={table} />
-      <Card title="最近の結果">
-        {matches.length === 0 ? (
-          <Empty>まだ登録されていません</Empty>
+      <PageHeader title="ダーツ・ポーカーの点数" description="会員を選んで、点数を入れるだけ。お客さんのランキングにすぐ出ます" />
+      <GameTabs game={game} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ScoreForm key={game} game={game} today={date} />
+        <Card title={`今月（${formatMonth(month)}）の${GAME_LABEL[game]}ランキング`}>
+          <p className="mb-2 text-xs text-slate-500">順位の決め方：{GAME_RULE[game].label}</p>
+          <RankingTable rows={rows} unit={GAME_RULE[game].unit} limit={10} />
+        </Card>
+      </div>
+      <Card title="最近入れた点数">
+        {recent.length === 0 ? (
+          <Empty>まだありません</Empty>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {matches.map((m) => (
-              <li key={m.id} className="py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="mr-2 font-bold">{formatDate(m.date)}</span>
-                    <span className="mr-2 rounded bg-slate-100 px-2 py-0.5 text-xs">{GAME_LABEL[m.game as GameKind]}</span>
-                    {m.title}
-                  </div>
+            {recent.map((m) =>
+              m.entries.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                  <span className="w-24 shrink-0 text-sm text-slate-500">{formatDate(m.date)}</span>
+                  <span className="min-w-0 flex-1 truncate font-bold">{e.member.nickname}</span>
+                  <span className="text-lg font-black tabular-nums">
+                    {(e.score || 0).toLocaleString()}
+                    <span className="ml-0.5 text-xs font-normal text-slate-500">点</span>
+                  </span>
+                  {e.points > 0 && <span className="text-xs text-rose-600">+{e.points.toLocaleString()}pt</span>}
+                  {m.title && <span className="text-xs text-slate-400">{m.title}</span>}
                   <DeleteMatchButton id={m.id} />
-                </div>
-                <div className="mt-1 text-sm text-slate-600">
-                  {m.entries.map((e) => `${e.place}位 ${e.member.nickname}（+${e.points}）`).join("　")}
-                </div>
-              </li>
-            ))}
+                </li>
+              )),
+            )}
           </ul>
         )}
+      </Card>
+      <Card title="お客さんの画面に出す">
+        <RankingToggle kind={game} visible={visible} />
       </Card>
     </div>
   );

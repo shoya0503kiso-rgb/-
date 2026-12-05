@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { adminAction } from "@/server/admin-action";
 import { UserError } from "@/server/errors";
 import { isGameKind } from "@/server/rankings";
-import { setRankingVisible, updateAsset, updateBrand, updateNumbers, updatePlacePoints, updateRanks } from "@/server/settings-update";
+import { setRankingVisible, updateAsset, updateBrand, updateNumbers, updateRanks } from "@/server/settings-update";
 
 function done() {
   revalidatePath("/", "layout");
@@ -46,10 +46,3 @@ export async function saveRanksAction(input: unknown) {
   }, "ランクを保存しました");
 }
 
-export async function savePlacePointsAction(game: string, input: unknown) {
-  return adminAction(async () => {
-    if (!isGameKind(game)) throw new UserError("不正な操作です");
-    await updatePlacePoints(game, input);
-    done();
-  }, "順位ポイントを保存しました");
-}
