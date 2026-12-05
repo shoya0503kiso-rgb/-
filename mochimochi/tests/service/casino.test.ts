@@ -31,7 +31,7 @@ describe("スロットの当たり方", () => {
   });
   it("確率表どおりに結果を選ぶ", () => {
     expect(pickOutcome(() => 0)).toBe("chance");
-    expect(pickOutcome(() => 0.0084)).toBe("trump");
+    expect(pickOutcome(() => 0.0101)).toBe("trump");
     expect(pickOutcome(() => 0.99)).toBe("miss");
   });
   it("リールの絵柄は結果と食い違わない", () => {
@@ -76,25 +76,25 @@ describe("スロット", () => {
   it("値段を引き、配当を払う。とらんぷちゃんそろいの次は無料", async () => {
     const m = await makeMember();
     await adjustPoints(m.id, 100, "テスト", "admin", NIGHT);
-    const bell = await spinSlot(m.id, NIGHT, () => 0.0084 + 0.14 + 0.06 + 0.1 + 0.01); // ベル
+    const bell = await spinSlot(m.id, NIGHT, () => 0.0101 + 0.14 + 0.06 + 0.1 + 0.01); // ベル
     expect(bell).toMatchObject({ outcome: "bell", reels: ["bell", "bell", "bell"], payout: 2, free: false });
-    const rep = await spinSlot(m.id, new Date(NIGHT.getTime() + 1000), () => 0.009); // とらんぷちゃん
+    const rep = await spinSlot(m.id, new Date(NIGHT.getTime() + 1000), () => 0.0105); // とらんぷちゃん
     expect(rep).toMatchObject({ outcome: "trump", freeNext: true });
     const freeSpin = await spinSlot(m.id, new Date(NIGHT.getTime() + 2000), seq(0.99, 0.5, 0.5, 0.5));
     expect(freeSpin.free).toBe(true);
     expect(await balance(m.id)).toBe(100 - 3 + 2 - 3 + 0);
   });
 
-  it("もちもちランプ：光った時点で50pt、222 目押し成功で +100pt（1回だけ）", async () => {
+  it("もちもちランプ：光った時点で10pt、222 目押し成功で +50pt（1回だけ）", async () => {
     const m = await makeMember();
     await adjustPoints(m.id, 100, "テスト", "admin", NIGHT);
     const c = await spinSlot(m.id, NIGHT, () => 0);
-    expect(c).toMatchObject({ outcome: "chance", payout: 50 });
+    expect(c).toMatchObject({ outcome: "chance", payout: 10 });
     const twos = REEL_STRIPS.map((s) => s.indexOf("two"));
     const ok = await slotChanceResult(m.id, c.spinId, twos, new Date(NIGHT.getTime() + 10_000));
-    expect(ok).toMatchObject({ hit: true, bonus: 100 });
+    expect(ok).toMatchObject({ hit: true, bonus: 50 });
     await expect(slotChanceResult(m.id, c.spinId, twos, new Date(NIGHT.getTime() + 11_000))).rejects.toThrow("もう終わって");
-    expect(await balance(m.id)).toBe(100 - 3 + 50 + 100);
+    expect(await balance(m.id)).toBe(100 - 3 + 10 + 50);
 
     // 外したらボーナスなし。時間切れ・ほかの人の回・チャンスでない回は受け付けない
     const c2 = await spinSlot(m.id, NIGHT, () => 0);

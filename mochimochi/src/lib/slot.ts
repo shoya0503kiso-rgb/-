@@ -17,7 +17,7 @@ export const SYMBOL_LABEL: Record<SlotSymbol, string> = {
 
 /** 当たりの確率（残りは外れ）。配当のポイントは管理画面の設定 */
 export const SLOT_PROBS: { outcome: Exclude<SlotOutcome, "miss">; prob: number }[] = [
-  { outcome: "chance", prob: 1 / 120 },
+  { outcome: "chance", prob: 1 / 100 },
   { outcome: "trump", prob: 0.14 },
   { outcome: "cherry", prob: 0.06 },
   { outcome: "grape", prob: 0.1 },

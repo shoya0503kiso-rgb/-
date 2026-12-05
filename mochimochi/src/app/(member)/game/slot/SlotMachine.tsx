@@ -203,7 +203,7 @@ export function SlotMachine({ initial, pointName, characterName }: { initial: St
     result.current = d;
     setSt((s) => ({ ...s, spinsToday: d.spinsToday, freeNext: false }));
     if (d.outcome === "chance") {
-      // もちもちランプが光る：この時点で 50pt。リールはゆっくりになり、目押しできる
+      // もちもちランプが光る：この時点でボーナス（初期値 10pt）。リールはゆっくりになり、目押しできる
       setChance(true);
       speed.current = [SPEED.chance, SPEED.chance, SPEED.chance];
       setCutin({ n: Date.now(), text: "もちもちチャンス！" });

@@ -267,7 +267,7 @@ function NumbersForm({ numbers: n, lineEnabled }: { numbers: Numbers; lineEnable
           </label>
           <NumField name="slotCost" label="1回の値段（pt）" value={n.slotCost} />
           <NumField name="slotDailyLimit" label="1日に回せる回数" value={n.slotDailyLimit} hint="0 = 制限なし" />
-          <NumField name="slotChanceBonus" label="もちもちランプ（光った時点）" value={n.slotChanceBonus} hint="光る確率は約1/120" />
+          <NumField name="slotChanceBonus" label="もちもちランプ（光った時点）" value={n.slotChanceBonus} hint="光る確率は1/100" />
           <NumField name="slotSkillBonus" label="222 目押し成功の追加" value={n.slotSkillBonus} />
           <NumField name="slotPayCherry" label="左チェリー" value={n.slotPayCherry} />
           <NumField name="slotPayGrape" label="ぶどうそろい" value={n.slotPayGrape} />
