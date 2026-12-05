@@ -93,8 +93,8 @@ model StoreSetting {
   slotPayBell             Int     @default(2)
   slotPayGrape            Int     @default(3)
   slotPayCherry           Int     @default(5)
-  slotChanceBonus         Int     @default(50)
-  slotSkillBonus          Int     @default(100)
+  slotChanceBonus         Int     @default(10)
+  slotSkillBonus          Int     @default(50)
   // ── 宝くじ（ポイントで買う。営業日ごとに抽選） ──
   lotteryEnabled          Boolean @default(true)
   lotteryPrice            Int     @default(10)
