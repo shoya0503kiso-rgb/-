@@ -4,7 +4,7 @@ import { checkIn, checkinCode } from "@/server/checkin";
 import { prisma } from "@/server/db";
 import { verifyLineIdToken } from "@/server/line";
 import { recordTaps } from "@/server/mochi";
-import { gameRanking, myRankings, submarineRanking } from "@/server/rankings";
+import { gameRanking, mochiRanking, myRankings, submarineRanking } from "@/server/rankings";
 import { getSettings } from "@/server/settings";
 import { jst, makeMember, resetDb } from "../helpers";
 
@@ -225,5 +225,34 @@ describe("LINE ログイン（IDトークン検証）", () => {
     const bad = (async () => new Response("{}", { status: 400 })) as unknown as typeof fetch;
     await expect(verifyLineIdToken("tok", bad)).rejects.toThrow("確認できません");
     delete process.env.LINE_LOGIN_CHANNEL_ID;
+  });
+});
+
+describe("なでなでランキング", () => {
+  it("今月はその月になでた回数、通算は累計。多い順で、0回の人と退会した人は出ない", async () => {
+    const a = await makeMember("あ");
+    const b = await makeMember("い");
+    const c = await makeMember("う");
+    const gone = await makeMember("え");
+    const never = () => 1; // 起きない
+    await recordTaps(a.id, 30, jst("2026-10-30 22:00"), never); // 10月
+    await recordTaps(b.id, 50, jst("2026-11-02 22:00"), never); // 11月
+    await recordTaps(a.id, 20, jst("2026-11-03 22:00"), never); // 11月
+    await recordTaps(gone.id, 99, jst("2026-11-03 22:00"), never);
+    await prisma.member.update({ where: { id: gone.id }, data: { active: false } });
+
+    const nov = await mochiRanking("2026-11");
+    expect(nov.map((r) => [r.nickname, r.value, r.rank])).toEqual([
+      ["い", 50, 1],
+      ["あ", 20, 2],
+    ]);
+    const all = await mochiRanking("all");
+    // 同じ回数なら同じ順位（並びはニックネーム順）
+    expect(all.map((r) => [r.nickname, r.value])).toEqual([
+      ["あ", 50],
+      ["い", 50],
+    ]);
+    expect(all.every((r) => r.rank === 1)).toBe(true);
+    expect(all.find((r) => r.memberId === c.id)).toBeUndefined();
   });
 });
