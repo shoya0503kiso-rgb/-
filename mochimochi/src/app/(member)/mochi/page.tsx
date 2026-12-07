@@ -47,7 +47,7 @@ export default async function MochiPage({ searchParams }: { searchParams: Promis
           <RankingTable rows={rows} unit="回" highlightId={member.id} limit={20} podium />
         </Panel>
         <p className="text-center text-xs text-slate-500">
-          {all ? `これまでに${brand.characterName}をなでた回数の合計です` : "今月なでた回数で競います（毎月1日にリセット）"}
+          {all ? `これまでに${brand.characterName}をなでた回数の合計です` : "今月なでた回数で競います（毎月1日のお昼12時にリセット）"}
           <br />
           ランキングはページを開き直すと新しくなります
         </p>
