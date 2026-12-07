@@ -72,3 +72,17 @@ export async function myRankings(memberId: string, month: string) {
   };
   return { darts: find(darts), poker: find(poker), submarine: find(submarine) };
 }
+
+/** なでなで：なでた回数。month = "YYYY-MM"（その月）または "all"（通算） */
+export async function mochiRanking(month: string) {
+  let totals: Map<string, number>;
+  if (month === "all") {
+    const ms = await prisma.member.findMany({ where: { active: true, mochiTotal: { gt: 0 } }, select: { id: true, mochiTotal: true } });
+    totals = new Map(ms.map((m) => [m.id, m.mochiTotal]));
+  } else {
+    const days = await prisma.mochiDaily.groupBy({ by: ["memberId"], where: { businessDate: { startsWith: month } }, _sum: { taps: true } });
+    totals = new Map(days.map((d) => [d.memberId, d._sum.taps ?? 0]));
+  }
+  const names = await nicknames([...totals.keys()]);
+  return toRows(new Map([...totals].filter(([id]) => names.has(id))), names);
+}
