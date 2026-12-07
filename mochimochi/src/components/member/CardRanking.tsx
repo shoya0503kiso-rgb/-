@@ -12,13 +12,14 @@ const isRed = (s: string) => s === "♥" || s === "♦";
 const face = (rank: number) => (rank === 1 ? "A" : String(rank));
 const suitOf = (rank: number) => PODIUM_SUIT[rank] ?? SUITS[(rank - 4 + 400) % 4];
 
-function Corner({ rank, flip }: { rank: number; flip?: boolean }) {
+/** カードの左上の数字とマーク（右下の逆さ文字は見づらいので付けない） */
+function Corner({ rank }: { rank: number }) {
   const s = suitOf(rank);
   return (
     <span
       className={cx(
         "absolute text-center text-sm leading-none font-extrabold",
-        flip ? "right-1.5 bottom-1 rotate-180" : "top-1 left-1.5",
+        "top-1 left-1.5",
         isRed(s) ? "text-[#e0244f]" : "text-neutral-900",
       )}
     >
@@ -102,7 +103,6 @@ export function CardRanking({
                   )}
                 >
                   <Corner rank={r.rank} />
-                  <Corner rank={r.rank} flip />
                   <Avatar level={r.level} className="mx-auto w-3/5" />
                   <span className="mt-0.5 truncate text-xs font-extrabold">{r.nickname}</span>
                   <span className={cx("text-[15px] font-extrabold whitespace-nowrap tabular-nums", isRed(suitOf(r.rank)) && "text-[#e0244f]")}>
