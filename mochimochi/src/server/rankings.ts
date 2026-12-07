@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "./db";
+import { getRankTiers, rankFor } from "./settings";
 
 export type GameKind = "darts" | "poker";
 export const GAME_LABEL: Record<GameKind, string> = { darts: "ダーツ", poker: "ポーカー" };
@@ -10,10 +11,12 @@ export interface RankingRow {
   memberId: string;
   nickname: string;
   value: number;
+  /** 来店ランクの段（0 = 一番下）。名前の横のとらんぷちゃんに使う */
+  level: number;
 }
 
 /** 同点は同じ順位（1, 1, 3 …） */
-function toRows(totals: Map<string, number>, names: Map<string, string>): RankingRow[] {
+function toRows(totals: Map<string, number>, { names, levels }: Awaited<ReturnType<typeof nicknames>>): RankingRow[] {
   // 同点はニックネーム順（表示順を毎回同じにする）
   const sorted = [...totals.entries()]
     .filter(([, v]) => v > 0)
@@ -23,13 +26,20 @@ function toRows(totals: Map<string, number>, names: Map<string, string>): Rankin
   return sorted.map(([memberId, value], i) => {
     if (value !== prev) rank = i + 1;
     prev = value;
-    return { rank, memberId, nickname: names.get(memberId) ?? "（退会）", value };
+    return { rank, memberId, nickname: names.get(memberId) ?? "（退会）", value, level: levels.get(memberId) ?? 0 };
   });
 }
 
+/** 退会していない会員のニックネームと来店ランクの段 */
 async function nicknames(ids: string[]) {
-  const ms = await prisma.member.findMany({ where: { id: { in: ids }, active: true }, select: { id: true, nickname: true } });
-  return new Map(ms.map((m) => [m.id, m.nickname]));
+  const [ms, tiers] = await Promise.all([
+    prisma.member.findMany({ where: { id: { in: ids }, active: true }, select: { id: true, nickname: true, visitCount: true } }),
+    getRankTiers(),
+  ]);
+  return {
+    names: new Map(ms.map((m) => [m.id, m.nickname])),
+    levels: new Map(ms.map((m) => [m.id, rankFor(m.visitCount, tiers).level])),
+  };
 }
 
 /** ランキングの決め方（画面の説明にも使う） */
@@ -53,7 +63,7 @@ export async function gameRanking(game: GameKind, month: string) {
     totals.set(e.memberId, game === "darts" ? Math.max(cur, e.score) : cur + e.score);
   }
   const names = await nicknames([...totals.keys()]);
-  return toRows(new Map([...totals].filter(([id]) => names.has(id))), names);
+  return toRows(new Map([...totals].filter(([id]) => names.names.has(id))), names);
 }
 
 /** サブマリン：その月の杯数（毎月リセット） */
@@ -61,7 +71,7 @@ export async function submarineRanking(month: string) {
   const logs = await prisma.submarineLog.groupBy({ by: ["memberId"], where: { month }, _sum: { delta: true } });
   const totals = new Map(logs.map((l) => [l.memberId, l._sum.delta ?? 0]));
   const names = await nicknames([...totals.keys()]);
-  return toRows(new Map([...totals].filter(([id]) => names.has(id))), names);
+  return toRows(new Map([...totals].filter(([id]) => names.names.has(id))), names);
 }
 
 export async function myRankings(memberId: string, month: string) {
@@ -84,5 +94,5 @@ export async function mochiRanking(month: string) {
     totals = new Map(days.map((d) => [d.memberId, d._sum.taps ?? 0]));
   }
   const names = await nicknames([...totals.keys()]);
-  return toRows(new Map([...totals].filter(([id]) => names.has(id))), names);
+  return toRows(new Map([...totals].filter(([id]) => names.names.has(id))), names);
 }

@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { Panel } from "@/components/member/Panel";
-import { RankingTable } from "@/components/RankingTable";
+import { CardRanking } from "@/components/member/CardRanking";
 import { cx } from "@/components/ui";
 import type { MochiVoice } from "@/lib/mochi-voice";
 import { formatMonth, monthOf } from "@/lib/time";
@@ -32,7 +31,6 @@ export default async function MochiPage({ searchParams }: { searchParams: Promis
 
       {/* なでた回数のランキング */}
       <section id="ranking" className="space-y-3">
-        <h2 className="text-center text-lg font-black text-rose-600">👑 なでなでランキング</h2>
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 ring-1 ring-rose-100">
           {[
             { key: "month", label: `${formatMonth(month)}`, href: "/mochi#ranking", on: !all },
@@ -43,14 +41,15 @@ export default async function MochiPage({ searchParams }: { searchParams: Promis
             </Link>
           ))}
         </div>
-        <Panel>
-          <RankingTable rows={rows} unit="回" highlightId={member.id} limit={20} podium />
-        </Panel>
-        <p className="text-center text-xs text-slate-500">
-          {all ? `これまでに${brand.characterName}をなでた回数の合計です` : "今月なでた回数で競います（毎月1日のお昼12時にリセット）"}
-          <br />
-          ランキングはページを開き直すと新しくなります
-        </p>
+        <CardRanking
+          title="なでなで"
+          rows={rows}
+          unit="回"
+          me={member.id}
+          limit={20}
+          rule={all ? `これまでに${brand.characterName}をなでた回数の合計です` : "今月なでた回数で競います（毎月1日のお昼12時にリセット）"}
+        />
+        <p className="text-center text-xs text-slate-500">ランキングはページを開き直すと新しくなります</p>
       </section>
     </div>
   );

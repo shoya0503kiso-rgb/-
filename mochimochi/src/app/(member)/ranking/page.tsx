@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Panel } from "@/components/member/Panel";
-import { RankingTable } from "@/components/RankingTable";
+import { CardRanking } from "@/components/member/CardRanking";
 import { cx } from "@/components/ui";
 import { IMG } from "@/lib/brand-images";
 import { addMonths, formatMonth, isValidMonth, monthOf } from "@/lib/time";
@@ -11,9 +11,9 @@ import { getSettings, today, visibleRankings } from "@/server/settings";
 export const dynamic = "force-dynamic";
 
 const TABS = [
-  { key: "darts", label: "🎯 ダーツ", img: IMG.rankDarts },
-  { key: "poker", label: "🃏 ポーカー", img: IMG.rankPoker },
-  { key: "submarine", label: "🍺 サブマリン", img: IMG.rankSubmarine },
+  { key: "darts", label: "🎯 ダーツ", name: "ダーツ", img: IMG.rankDarts },
+  { key: "poker", label: "🃏 ポーカー", name: "ポーカー", img: IMG.rankPoker },
+  { key: "submarine", label: "🍺 サブマリン", name: "サブマリン", img: IMG.rankSubmarine },
 ] as const;
 
 export default async function RankingPage({ searchParams }: { searchParams: Promise<{ t?: string; m?: string }> }) {
@@ -49,15 +49,6 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
           </Link>
         ))}
       </div>
-      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-rose-100">
-        {/* 絵は白い背景なので、切らずに全部見せる */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={tabInfo.img} alt="" className="mx-auto max-h-52 w-full object-contain" />
-        <p className="border-t border-rose-50 px-3 py-2 text-center text-sm font-bold text-rose-700">
-          {tab === "submarine" ? "🍺 その月に飲んだサブマリンの杯数で競います" : tab === "darts" ? "🎯 その月にいちばん良かった1回の点数で競います" : "🃏 その月の点数の合計で競います"}
-        </p>
-      </div>
-
       <div className="flex items-center justify-between text-sm">
         {month === "all" ? (
           <span />
@@ -89,9 +80,24 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      <Panel>
-        <RankingTable rows={rows} unit={tab === "submarine" ? "杯" : GAME_RULE[tab].unit} highlightId={member.id} podium />
-      </Panel>
+      <CardRanking
+        title={tabInfo.name}
+        art={tabInfo.img}
+        rows={rows}
+        unit={tab === "submarine" ? "杯" : GAME_RULE[tab].unit}
+        me={member.id}
+        rule={
+          tab === "submarine"
+            ? "その月に飲んだサブマリンの杯数で競います"
+            : month === "all"
+              ? tab === "darts"
+                ? "これまでにいちばん良かった1回の点数で競います"
+                : "これまでの点数の合計で競います"
+              : tab === "darts"
+                ? "その月にいちばん良かった1回の点数で競います"
+                : "その月の点数の合計で競います"
+        }
+      />
       <p className="text-center text-xs text-slate-500">
         {tab === "submarine" ? "サブマリンは毎月1日にリセットされます" : "点数はお店のスタッフが入れます。毎月1日から新しい月のランキングになります"}
       </p>
