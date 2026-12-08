@@ -142,6 +142,8 @@ model Member {
   id                String    @id @default(cuid())
   /// 会員番号（1, 2, 3 …）。登録した順に自動でつく。前からいる会員には、最初に会員画面を開いたときに登録順でつける
   memberNo          Int?      @unique
+  /// 会員番号をお店が手で決めた（2222 など）。自動でつける番号の続きには数えない
+  memberNoManual    Boolean   @default(false)
   nickname          String
   /// LINE ログイン（LIFF）で紐付けたユーザーID
   lineUserId        String?   @unique

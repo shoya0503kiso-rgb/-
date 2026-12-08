@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, Button, Card, Field, Input, Textarea } from "@/components/ui";
-import { adjustPointsAction, issueLinkCodeAction, updateMemberAction } from "../actions";
+import { formatMemberNo } from "@/lib/member-no";
+import { adjustPointsAction, issueLinkCodeAction, setMemberNoAction, updateMemberAction } from "../actions";
 
 type Msg = { kind: "success" | "error"; text: string } | null;
 
-export function MemberPanels({ member }: { member: { id: string; nickname: string; memo: string; active: boolean } }) {
+export function MemberPanels({ member }: { member: { id: string; nickname: string; memo: string; active: boolean; memberNo: number | null } }) {
   const router = useRouter();
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
@@ -79,6 +80,26 @@ export function MemberPanels({ member }: { member: { id: string; nickname: strin
           </form>
         </Card>
       </div>
+
+      <Card title="会員番号を変える">
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const no = Number(new FormData(e.currentTarget).get("no"));
+            if (!window.confirm(`${member.nickname} さんの会員番号を ${formatMemberNo(no)} にします。よろしいですか？`)) return;
+            await run(setMemberNoAction(member.id, no));
+          }}
+        >
+          <Field label={`いまの番号：${formatMemberNo(member.memberNo)}`}>
+            <Input name="no" type="number" min={1} max={9999} required inputMode="numeric" placeholder="例：2222" className="w-36" />
+          </Field>
+          <Button disabled={busy} variant="secondary">
+            この番号にする
+          </Button>
+        </form>
+        <p className="mt-2 text-xs text-slate-500">ほかの人が使っている番号にはできません。新しく登録する人の番号は今まで通りの続きでつき、この番号は飛ばします。</p>
+      </Card>
 
       <Card title="引き継ぎコード（機種変更・別の端末で使うとき）">
         <p className="mb-3 text-sm text-slate-600">発行したコードをお客さんの登録画面「引き継ぎコードをお持ちの方」に入れてもらうと、この会員でログインできます（24時間有効・1回限り）。</p>
