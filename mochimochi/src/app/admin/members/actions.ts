@@ -6,7 +6,7 @@ import { adminAction } from "@/server/admin-action";
 import { prisma } from "@/server/db";
 import { UserError } from "@/server/errors";
 import { cleanNickname, issueLinkCode } from "@/server/member-auth";
-import { createMember } from "@/server/member-no";
+import { createMember, setMemberNo } from "@/server/member-no";
 
 export async function searchMembersAction(q: string) {
   const res = await adminAction(async () => {
@@ -41,6 +41,15 @@ export async function updateMemberAction(memberId: string, data: { nickname: str
     });
     revalidatePath(`/admin/members/${memberId}`);
   }, "保存しました");
+}
+
+export async function setMemberNoAction(memberId: string, no: number) {
+  return adminAction(async () => {
+    const m = await setMemberNo(String(memberId), Number(no));
+    revalidatePath(`/admin/members/${memberId}`);
+    revalidatePath("/admin/members");
+    return { memberNo: m.memberNo };
+  }, "会員番号を変えました");
 }
 
 export async function issueLinkCodeAction(memberId: string) {

@@ -34,7 +34,7 @@ export default async function MemberDetail({ params }: { params: Promise<{ id: s
         今月の順位：ダーツ {ranks.darts ? `${ranks.darts.rank}位` : "—"}／ポーカー {ranks.poker ? `${ranks.poker.rank}位` : "—"}／サブマリン{" "}
         {ranks.submarine ? `${ranks.submarine.rank}位（${ranks.submarine.value}杯）` : "—"}
       </p>
-      <MemberPanels member={{ id: member.id, nickname: member.nickname, memo: member.memo, active: member.active }} />
+      <MemberPanels member={{ id: member.id, nickname: member.nickname, memo: member.memo, active: member.active, memberNo: member.memberNo }} />
       <Card title="ポイント履歴（直近100件）">
         <TableWrap>
           <table className="w-full">
