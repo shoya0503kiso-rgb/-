@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ギャンブル収支</title>
+<meta name="claude:search" content="仲間とギャンブルをしているときの収支をワンタップで記録するアプリ。メンバーごとに +1 +5 +10 +50 +100 と −1 −5 −10 −50 −100 のボタンがあり、押すとそのまま合計に足し引きされる。履歴、元に戻す、結果のコピー、メンバー名の変更ができる。スコアボード、点数表、勝ち負け記録、精算メモとも呼べる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 層: 卓(背景) → 札(カード) → 数字。濃いフェルト緑に金と赤の勝敗色。1カラム、手に収まる幅。 */
+  --felt:#eef2ea;
+  --card:#ffffff;
+  --line:#d3dccd;
+  --ink:#16211a;
+  --ink-soft:#5c6b60;
+  --plus:#0f7a3d;
+  --plus-bg:#e2f3e7;
+  --minus:#c2261f;
+  --minus-bg:#fbe4e2;
+  --accent:#b8860b;
+  --font-display:"Oswald","Noto Sans JP",system-ui,sans-serif;
+  --font-body:"Noto Sans JP",system-ui,-apple-system,"Hiragino Sans",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --felt:#0f2a1c; --card:#163826; --line:#275039; --ink:#f1f5ef; --ink-soft:#9bb5a4;
+    --plus:#f2c445; --plus-bg:#2d4a1c; --minus:#ff7a6e; --minus-bg:#5a2320; --accent:#e5b73a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --felt:#0f2a1c; --card:#163826; --line:#275039; --ink:#f1f5ef; --ink-soft:#9bb5a4;
+  --plus:#f2c445; --plus-bg:#2d4a1c; --minus:#ff7a6e; --minus-bg:#5a2320; --accent:#e5b73a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--felt);color:var(--ink);font-family:var(--font-body);
+  -webkit-tap-highlight-color:transparent;line-height:1.4;
+}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 40px;display:grid;gap:14px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-family:var(--font-display);font-size:26px;font-weight:700;margin:0;letter-spacing:.02em;text-wrap:balance}
+.sub{color:var(--ink-soft);font-size:13px;margin:2px 0 0}
+.summary{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;
+}
+.summary .label{font-size:13px;color:var(--ink-soft)}
+.summary .val{font-family:var(--font-display);font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.summary .ok{font-size:12px;color:var(--ink-soft)}
+.players{display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:grid;gap:10px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.name{font-weight:700;font-size:20px;min-width:0;overflow-wrap:anywhere}
+.name-input{font:inherit;font-weight:700;font-size:18px;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:100%;max-width:220px}
+.total{
+  font-family:var(--font-display);font-size:38px;font-weight:700;line-height:1;
+  font-variant-numeric:tabular-nums;white-space:nowrap;transition:transform .12s ease;
+}
+.total.pos{color:var(--plus)} .total.neg{color:var(--minus)}
+.total.bump{transform:scale(1.12)}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.btn{
+  font-family:var(--font-display);font-size:19px;font-weight:700;border:0;border-radius:10px;
+  padding:14px 0;cursor:pointer;color:inherit;background:var(--felt);min-height:52px;
+  font-variant-numeric:tabular-nums;touch-action:manipulation;user-select:none;
+}
+.btn.plus{background:var(--plus-bg);color:var(--plus)}
+.btn.minus{background:var(--minus-bg);color:var(--minus)}
+.btn:active{filter:brightness(.9);transform:translateY(1px)}
+.btn:focus-visible,.tool:focus-visible,.link:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.custom{display:flex;gap:6px;align-items:stretch}
+.custom input{flex:1;min-width:0;font:inherit;font-size:20px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:right}
+.custom .btn{flex:0 0 72px}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tool{
+  font:inherit;font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:12px;padding:12px 6px;cursor:pointer;min-height:48px;touch-action:manipulation;
+}
+.tool:disabled{opacity:.4;cursor:default}
+.tool.danger{color:var(--minus)}
+.tool.confirm{background:var(--minus);color:#fff;border-color:var(--minus)}
+.link{font:inherit;font-size:14px;color:var(--ink-soft);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:var(--ink);color:var(--felt);padding:10px 16px;border-radius:999px;font-size:14px;
+  pointer-events:none;transition:opacity .2s,transform .2s;max-width:90vw;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
+.hist{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hist li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:15px}
+.hist li:first-child{border-top:0}
+.hist .who{font-weight:500;min-width:0;overflow-wrap:anywhere}
+.hist .when{font-size:12px;color:var(--ink-soft);display:block;font-weight:400}
+.hist .amt{font-family:var(--font-display);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.hist .amt.pos{color:var(--plus)} .hist .amt.neg{color:var(--minus)}
+.hist .del{font:inherit;border:0;background:none;color:var(--ink-soft);font-size:18px;padding:4px 8px;cursor:pointer;min-width:36px}
+.hist .empty{color:var(--ink-soft);font-size:14px;text-align:center;padding:18px}
+.edit-row{display:flex;gap:8px;align-items:center}
+.edit-row .tool{flex:0 0 auto;padding:10px 14px}
+.copybox{width:100%;font:inherit;font-size:13px;min-height:120px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
+.hidden{display:none !important}
+@media (prefers-reduced-motion: reduce){ *{transition:none !important} }
+@media (max-width:360px){ .btn{font-size:17px;padding:12px 0} .total{font-size:32px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ギャンブル収支</h1>
+      <p class="sub" id="sub">ボタンを押すだけで足し引き</p>
+    </div>
+    <button class="link" id="editToggle" type="button">メンバー編集</button>
+  </header>
+
+  <div class="summary">
+    <div>
+      <div class="label">全員の合計</div>
+      <div class="ok" id="balance"></div>
+    </div>
+    <div class="val" id="grand">0</div>
+  </div>
+
+  <div class="players" id="players"></div>
+
+  <div class="edit-row hidden" id="editRow">
+    <button class="tool" id="addPlayer" type="button">＋ メンバー追加</button>
+    <button class="tool" id="doneEdit" type="button">完了</button>
+  </div>
+
+  <div class="tools">
+    <button class="tool" id="undo" type="button">元に戻す</button>
+    <button class="tool" id="copy" type="button">結果をコピー</button>
+    <button class="tool danger" id="reset" type="button">リセット</button>
+  </div>
+  <textarea class="copybox hidden" id="copybox" readonly aria-label="結果テキスト"></textarea>
+
+  <section>
+    <h2 id="histTitle">履歴</h2>
+    <ul class="hist" id="hist"></ul>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  var KEY = 'gamble-tally-v1';
+  var STEPS = [1,5,10,50,100];
+  var state = load();
+
+  function defaultState(){
+    return {
+      players: [
+        {id:'p1', name:'翔'},
+        {id:'p2', name:'宇野'},
+        {id:'p3', name:'タコ'}
+      ],
+      log: [],     // {pid, amt, t}
+      nextId: 4
+    };
+  }
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var s = JSON.parse(raw);
+        if(s && Array.isArray(s.players) && Array.isArray(s.log)) {
+          if(!s.nextId) s.nextId = s.players.length + 1;
+          return s;
+        }
+      }
+    }catch(e){}
+    return defaultState();
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  function totalOf(pid){
+    var t = 0;
+    for(var i=0;i<state.log.length;i++){ if(state.log[i].pid===pid) t += state.log[i].amt; }
+    return t;
+  }
+  function fmt(n){
+    var s = Math.abs(n).toLocaleString('ja-JP');
+    return n>0 ? '+'+s : n<0 ? '−'+s : '0';
+  }
+  function cls(n){ return n>0?'pos':n<0?'neg':''; }
+  function pad(n){ return (n<10?'0':'')+n; }
+  function timeStr(t){ var d=new Date(t); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function nameOf(pid){
+    for(var i=0;i<state.players.length;i++) if(state.players[i].id===pid) return state.players[i].name;
+    return '(削除済み)';
+  }
+
+  var el = function(id){ return document.getElementById(id); };
+  var playersEl = el('players'), histEl = el('hist');
+  var editing = false;
+  var resetArmed = false, resetTimer = null;
+
+  function add(pid, amt){
+    if(!amt || !isFinite(amt)) return;
+    state.log.push({pid:pid, amt:amt, t:Date.now()});
+    save();
+    renderTotals(pid);
+    renderHist();
+    renderSummary();
+  }
+
+  // ---- render ----
+  function renderPlayers(){
+    playersEl.textContent = '';
+    state.players.forEach(function(p){
+      var card = document.createElement('div');
+      card.className = 'card'; card.dataset.pid = p.id;
+
+      var top = document.createElement('div'); top.className='top';
+      if(editing){
+        var inp = document.createElement('input');
+        inp.className='name-input'; inp.value=p.name; inp.id='name-'+p.id; inp.maxLength=20;
+        inp.setAttribute('aria-label','メンバー名');
+        inp.addEventListener('input', function(){ p.name = inp.value.trim() || '名無し'; save(); renderHist(); });
+        top.appendChild(inp);
+        var del = document.createElement('button'); del.className='tool danger'; del.type='button'; del.textContent='削除';
+        del.addEventListener('click', function(){
+          state.players = state.players.filter(function(q){return q.id!==p.id;});
+          state.log = state.log.filter(function(e){return e.pid!==p.id;});
+          save(); renderPlayers(); renderHist(); renderSummary();
+        });
+        top.appendChild(del);
+      } else {
+        var nm = document.createElement('div'); nm.className='name'; nm.textContent=p.name;
+        top.appendChild(nm);
+        var tot = document.createElement('div'); tot.className='total'; tot.id='total-'+p.id;
+        top.appendChild(tot);
+      }
+      card.appendChild(top);
+
+      if(!editing){
+        var rowP = document.createElement('div'); rowP.className='row';
+        var rowM = document.createElement('div'); rowM.className='row';
+        STEPS.forEach(function(s){
+          var b = document.createElement('button'); b.type='button'; b.className='btn plus'; b.textContent='+'+s;
+          b.addEventListener('click', function(){ add(p.id, s); });
+          rowP.appendChild(b);
+          var m = document.createElement('button'); m.type='button'; m.className='btn minus'; m.textContent='−'+s;
+          m.addEventListener('click', function(){ add(p.id, -s); });
+          rowM.appendChild(m);
+        });
+        card.appendChild(rowP); card.appendChild(rowM);
+
+        var cu = document.createElement('div'); cu.className='custom';
+        var ci = document.createElement('input'); ci.type='number'; ci.inputMode='numeric'; ci.placeholder='好きな数'; ci.id='custom-'+p.id;
+        ci.setAttribute('aria-label', p.name+' の任意の数');
+        var cp = document.createElement('button'); cp.type='button'; cp.className='btn plus'; cp.textContent='＋';
+        var cm = document.createElement('button'); cm.type='button'; cm.className='btn minus'; cm.textContent='−';
+        function customVal(){ var v = Math.abs(parseInt(ci.value,10)); return isFinite(v)&&v>0 ? v : 0; }
+        cp.addEventListener('click', function(){ var v=customVal(); if(!v){toast('数を入れてから押してね');return;} add(p.id, v); ci.value=''; });
+        cm.addEventListener('click', function(){ var v=customVal(); if(!v){toast('数を入れてから押してね');return;} add(p.id, -v); ci.value=''; });
+        cu.appendChild(ci); cu.appendChild(cp); cu.appendChild(cm);
+        card.appendChild(cu);
+      }
+      playersEl.appendChild(card);
+    });
+    state.players.forEach(function(p){ renderTotals(p.id, true); });
+  }
+
+  function renderTotals(pid, quiet){
+    var t = el('total-'+pid); if(!t) return;
+    var n = totalOf(pid);
+    t.textContent = fmt(n);
+    t.className = 'total ' + cls(n);
+    if(!quiet){
+      t.classList.add('bump');
+      setTimeout(function(){ t.classList.remove('bump'); }, 130);
+    }
+  }
+
+  function renderSummary(){
+    var g = 0;
+    state.players.forEach(function(p){ g += totalOf(p.id); });
+    var ge = el('grand');
+    ge.textContent = fmt(g);
+    ge.className = 'val ' + cls(g);
+    el('balance').textContent = g===0 ? '0 なら全員の勝ち負けが合ってる' : 'みんなで精算するなら 0 になるはず';
+    el('sub').textContent = state.log.length ? state.log.length + ' 回記録' : 'ボタンを押すだけで足し引き';
+    el('undo').disabled = state.log.length===0;
+  }
+
+  function renderHist(){
+    histEl.textContent = '';
+    if(!state.log.length){
+      var li = document.createElement('li'); var d=document.createElement('div'); d.className='empty'; d.textContent='まだ記録はありません';
+      li.style.display='block'; li.appendChild(d); histEl.appendChild(li); return;
+    }
+    var shown = state.log.slice(-40).reverse();
+    shown.forEach(function(e){
+      var li = document.createElement('li');
+      var who = document.createElement('div'); who.className='who'; who.textContent = nameOf(e.pid);
+      var when = document.createElement('span'); when.className='when'; when.textContent = timeStr(e.t);
+      who.appendChild(when);
+      var amt = document.createElement('div'); amt.className='amt '+cls(e.amt); amt.textContent = fmt(e.amt);
+      var del = document.createElement('button'); del.className='del'; del.type='button'; del.textContent='×'; del.setAttribute('aria-label','この記録を消す');
+      del.addEventListener('click', function(){
+        var idx = state.log.indexOf(e); if(idx<0) return;
+        state.log.splice(idx,1); save();
+        renderTotals(e.pid); renderHist(); renderSummary();
+      });
+      li.appendChild(who); li.appendChild(amt); li.appendChild(del);
+      histEl.appendChild(li);
+    });
+    el('histTitle').textContent = state.log.length>40 ? '履歴（最新40件）' : '履歴';
+  }
+
+  // ---- tools ----
+  el('undo').addEventListener('click', function(){
+    var e = state.log.pop(); if(!e) return;
+    save(); renderTotals(e.pid); renderHist(); renderSummary();
+    toast(nameOf(e.pid)+' の '+fmt(e.amt)+' を取り消しました');
+  });
+
+  function resultText(){
+    var lines = ['【収支】'];
+    state.players.forEach(function(p){ lines.push(p.name+'：'+fmt(totalOf(p.id))); });
+    var g=0; state.players.forEach(function(p){ g+=totalOf(p.id); });
+    lines.push('合計：'+fmt(g));
+    return lines.join('\n');
+  }
+  el('copy').addEventListener('click', function(){
+    var txt = resultText();
+    var box = el('copybox');
+    function fallback(){ box.value = txt; box.classList.remove('hidden'); box.focus(); box.select(); toast('長押しでコピーしてね'); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ box.classList.add('hidden'); toast('コピーしました'); }, fallback);
+    } else fallback();
+  });
+
+  var resetBtn = el('reset');
+  resetBtn.addEventListener('click', function(){
+    if(!resetArmed){
+      resetArmed = true; resetBtn.textContent='本当に消す？'; resetBtn.classList.add('confirm');
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(disarm, 3000);
+      return;
+    }
+    state.log = []; save(); disarm();
+    state.players.forEach(function(p){ renderTotals(p.id, true); });
+    renderHist(); renderSummary(); toast('全部 0 に戻しました');
+  });
+  function disarm(){ resetArmed=false; resetBtn.textContent='リセット'; resetBtn.classList.remove('confirm'); }
+
+  el('editToggle').addEventListener('click', function(){ setEditing(!editing); });
+  el('doneEdit').addEventListener('click', function(){ setEditing(false); });
+  el('addPlayer').addEventListener('click', function(){
+    var id = 'p'+(state.nextId++);
+    state.players.push({id:id, name:'メンバー'+(state.players.length+1)});
+    save(); renderPlayers(); renderSummary();
+    var inp = el('name-'+id); if(inp){ inp.focus(); inp.select(); }
+  });
+  function setEditing(on){
+    editing = on;
+    el('editRow').classList.toggle('hidden', !on);
+    el('editToggle').textContent = on ? '編集をやめる' : 'メンバー編集';
+    renderPlayers(); renderSummary();
+  }
+
+  var toastTimer=null;
+  function toast(msg){
+    var t = el('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 1800);
+  }
+
+  renderPlayers(); renderHist(); renderSummary();
+})();
+</script>
+</body>
+</html>
