@@ -66,7 +66,8 @@ h1{font-family:var(--font-display);font-size:26px;font-weight:700;margin:0;lette
 }
 .total.pos{color:var(--plus)} .total.neg{color:var(--minus)}
 .total.bump{transform:scale(1.12)}
-.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.row{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:8px}
+.row.tight .btn{font-size:20px}
 .btn{
   font-family:var(--font-display);font-size:24px;font-weight:700;border:0;border-radius:12px;
   padding:0;cursor:pointer;color:inherit;background:var(--felt);min-height:56px;
@@ -105,8 +106,22 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
 .hist .amt.pos{color:var(--plus)} .hist .amt.neg{color:var(--minus)}
 .hist .del{font:inherit;border:0;background:none;color:var(--ink-soft);font-size:18px;padding:4px 8px;cursor:pointer;min-width:36px}
 .hist .empty{color:var(--ink-soft);font-size:14px;text-align:center;padding:18px}
-.edit-row{display:flex;gap:8px;align-items:center}
-.edit-row .tool{flex:0 0 auto;padding:10px 14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.panel h2{font-size:16px;font-weight:700;margin:6px 0 0;color:var(--ink)}
+.help{margin:0;font-size:13px;color:var(--ink-soft)}
+.steps,.members{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.steps li,.members li{display:flex;align-items:center;gap:6px}
+.steps .num{flex:1;font-family:var(--font-display);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--felt);border-radius:10px;padding:8px 14px;min-width:0}
+.steps .num span{font-size:13px;color:var(--ink-soft);font-family:var(--font-body);font-weight:400;margin-left:8px}
+.mini{font:inherit;font-weight:700;font-size:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-width:44px;min-height:44px;cursor:pointer;touch-action:manipulation}
+.mini:disabled{opacity:.3;cursor:default}
+.mini.danger{color:var(--minus)}
+.addstep{display:flex;gap:6px;align-items:stretch}
+.addstep input{flex:1 1 0;width:0;min-width:0;font:inherit;font-size:20px;color:var(--ink);background:var(--felt);border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:right}
+.addstep .tool{flex:0 0 auto;padding:10px 10px;font-size:14px}
+.members .name-input{flex:1}
+.members .tool{flex:0 0 auto;padding:10px 14px}
+.tool.primary{background:var(--ink);color:var(--felt);border-color:var(--ink)}
 .copybox{width:100%;font:inherit;font-size:13px;min-height:120px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px}
 .hidden{display:none !important}
 @media (prefers-reduced-motion: reduce){ *{transition:none !important} }
@@ -120,7 +135,7 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
       <h1>ギャンブル収支</h1>
       <p class="sub" id="sub">ボタンを押すだけで足し引き</p>
     </div>
-    <button class="link" id="editToggle" type="button">メンバー編集</button>
+    <button class="link" id="editToggle" type="button">設定</button>
   </header>
 
   <div class="summary">
@@ -133,11 +148,25 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
 
   <div class="players" id="players"></div>
 
-  <div class="edit-row hidden" id="editRow">
+  <div class="panel hidden" id="settings">
+    <h2>ボタンの数字</h2>
+    <p class="help">上から順に左から並びます。＋と−の両方のボタンになります。</p>
+    <ul class="steps" id="stepsList"></ul>
+    <div class="addstep">
+      <input type="number" inputmode="numeric" min="1" id="stepInput" placeholder="例: 2" aria-label="追加する数字">
+      <button class="tool" id="stepFront" type="button">前に入れる</button>
+      <button class="tool" id="stepBack" type="button">後ろに入れる</button>
+    </div>
+    <button class="link" id="stepsDefault" type="button">はじめの設定（5・10・50・100）に戻す</button>
+
+    <h2>メンバー</h2>
+    <ul class="members" id="membersList"></ul>
     <button class="tool" id="addPlayer" type="button">＋ メンバー追加</button>
-    <button class="tool" id="doneEdit" type="button">完了</button>
+
+    <button class="tool primary" id="doneEdit" type="button">完了</button>
   </div>
 
+  <div id="mainTools">
   <div class="tools">
     <button class="tool" id="undo" type="button">元に戻す</button>
     <button class="tool" id="copy" type="button">結果をコピー</button>
@@ -149,13 +178,15 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
     <h2 id="histTitle">履歴</h2>
     <ul class="hist" id="hist"></ul>
   </section>
+  </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function(){
   var KEY = 'gamble-tally-v1';
-  var STEPS = [5,10,50,100];
+  var DEFAULT_STEPS = [5,10,50,100];
+  var MAX_STEPS = 10;
   var state = load();
 
   function defaultState(){
@@ -166,6 +197,7 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
         {id:'p3', name:'タコ'}
       ],
       log: [],     // {pid, amt, t}
+      steps: DEFAULT_STEPS.slice(),
       nextId: 4
     };
   }
@@ -176,6 +208,7 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
         var s = JSON.parse(raw);
         if(s && Array.isArray(s.players) && Array.isArray(s.log)) {
           if(!s.nextId) s.nextId = s.players.length + 1;
+          if(!Array.isArray(s.steps) || !s.steps.length) s.steps = DEFAULT_STEPS.slice();
           return s;
         }
       }
@@ -225,31 +258,18 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
       card.className = 'card'; card.dataset.pid = p.id;
 
       var top = document.createElement('div'); top.className='top';
-      if(editing){
-        var inp = document.createElement('input');
-        inp.className='name-input'; inp.value=p.name; inp.id='name-'+p.id; inp.maxLength=20;
-        inp.setAttribute('aria-label','メンバー名');
-        inp.addEventListener('input', function(){ p.name = inp.value.trim() || '名無し'; save(); renderHist(); });
-        top.appendChild(inp);
-        var del = document.createElement('button'); del.className='tool danger'; del.type='button'; del.textContent='削除';
-        del.addEventListener('click', function(){
-          state.players = state.players.filter(function(q){return q.id!==p.id;});
-          state.log = state.log.filter(function(e){return e.pid!==p.id;});
-          save(); renderPlayers(); renderHist(); renderSummary();
-        });
-        top.appendChild(del);
-      } else {
-        var nm = document.createElement('div'); nm.className='name'; nm.textContent=p.name;
-        top.appendChild(nm);
-        var tot = document.createElement('div'); tot.className='total'; tot.id='total-'+p.id;
-        top.appendChild(tot);
-      }
+      var nm = document.createElement('div'); nm.className='name'; nm.textContent=p.name;
+      top.appendChild(nm);
+      var tot = document.createElement('div'); tot.className='total'; tot.id='total-'+p.id;
+      top.appendChild(tot);
       card.appendChild(top);
 
-      if(!editing){
-        var rowP = document.createElement('div'); rowP.className='row';
-        var rowM = document.createElement('div'); rowM.className='row';
-        STEPS.forEach(function(s){
+      {
+        var n = state.steps.length;
+        var cols = n<=5 ? n : Math.ceil(n/Math.ceil(n/5));
+        var rowP = document.createElement('div'); rowP.className='row'+(cols>=5?' tight':''); rowP.style.setProperty('--cols', cols);
+        var rowM = document.createElement('div'); rowM.className='row'+(cols>=5?' tight':''); rowM.style.setProperty('--cols', cols);
+        state.steps.forEach(function(s){
           var b = document.createElement('button'); b.type='button'; b.className='btn plus'; b.textContent='+'+s;
           b.addEventListener('click', function(){ add(p.id, s); });
           rowP.appendChild(b);
@@ -362,20 +382,74 @@ section h2{font-size:15px;color:var(--ink-soft);font-weight:500;margin:0 0 8px}
   });
   function disarm(){ resetArmed=false; resetBtn.textContent='リセット'; resetBtn.classList.remove('confirm'); }
 
+  // ---- settings ----
   el('editToggle').addEventListener('click', function(){ setEditing(!editing); });
   el('doneEdit').addEventListener('click', function(){ setEditing(false); });
+  function setEditing(on){
+    editing = on;
+    el('settings').classList.toggle('hidden', !on);
+    el('players').classList.toggle('hidden', on);
+    el('mainTools').classList.toggle('hidden', on);
+    el('editToggle').textContent = on ? '設定をとじる' : '設定';
+    if(on){ renderSteps(); renderMembers(); }
+    else { renderPlayers(); renderHist(); renderSummary(); }
+  }
+
+  function renderSteps(){
+    var ul = el('stepsList'); ul.textContent='';
+    state.steps.forEach(function(v, i){
+      var li = document.createElement('li');
+      var num = document.createElement('div'); num.className='num'; num.textContent = v;
+      var hint = document.createElement('span'); hint.textContent = '+'+v+' と −'+v; num.appendChild(hint);
+      var up = document.createElement('button'); up.type='button'; up.className='mini'; up.textContent='↑'; up.setAttribute('aria-label','前へ'); up.disabled = i===0;
+      var dn = document.createElement('button'); dn.type='button'; dn.className='mini'; dn.textContent='↓'; dn.setAttribute('aria-label','後ろへ'); dn.disabled = i===state.steps.length-1;
+      var del = document.createElement('button'); del.type='button'; del.className='mini danger'; del.textContent='×'; del.setAttribute('aria-label','このボタンを消す'); del.disabled = state.steps.length<=1;
+      up.addEventListener('click', function(){ var t=state.steps[i-1]; state.steps[i-1]=state.steps[i]; state.steps[i]=t; save(); renderSteps(); });
+      dn.addEventListener('click', function(){ var t=state.steps[i+1]; state.steps[i+1]=state.steps[i]; state.steps[i]=t; save(); renderSteps(); });
+      del.addEventListener('click', function(){ state.steps.splice(i,1); save(); renderSteps(); });
+      li.appendChild(num); li.appendChild(up); li.appendChild(dn); li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+  function addStep(front){
+    var inp = el('stepInput');
+    var v = parseInt(inp.value,10);
+    if(!isFinite(v) || v<=0){ toast('1以上の数を入れてね'); inp.focus(); return; }
+    if(state.steps.indexOf(v)>=0){ toast(v+' はもうあります'); return; }
+    if(state.steps.length>=MAX_STEPS){ toast('ボタンは '+MAX_STEPS+' 個までです'); return; }
+    if(front) state.steps.unshift(v); else state.steps.push(v);
+    inp.value=''; save(); renderSteps(); toast((front?'前':'後ろ')+'に '+v+' を入れました');
+  }
+  el('stepFront').addEventListener('click', function(){ addStep(true); });
+  el('stepBack').addEventListener('click', function(){ addStep(false); });
+  el('stepInput').addEventListener('keydown', function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); addStep(false); } });
+  el('stepsDefault').addEventListener('click', function(){ state.steps = DEFAULT_STEPS.slice(); save(); renderSteps(); toast('5・10・50・100 に戻しました'); });
+
+  function renderMembers(){
+    var ul = el('membersList'); ul.textContent='';
+    state.players.forEach(function(p){
+      var li = document.createElement('li');
+      var inp = document.createElement('input');
+      inp.className='name-input'; inp.value=p.name; inp.id='name-'+p.id; inp.maxLength=20;
+      inp.setAttribute('aria-label','メンバー名');
+      inp.addEventListener('input', function(){ p.name = inp.value.trim() || '名無し'; save(); });
+      var del = document.createElement('button'); del.className='tool danger'; del.type='button'; del.textContent='削除';
+      del.disabled = state.players.length<=1;
+      del.addEventListener('click', function(){
+        state.players = state.players.filter(function(q){return q.id!==p.id;});
+        state.log = state.log.filter(function(e){return e.pid!==p.id;});
+        save(); renderMembers();
+      });
+      li.appendChild(inp); li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
   el('addPlayer').addEventListener('click', function(){
     var id = 'p'+(state.nextId++);
     state.players.push({id:id, name:'メンバー'+(state.players.length+1)});
-    save(); renderPlayers(); renderSummary();
+    save(); renderMembers();
     var inp = el('name-'+id); if(inp){ inp.focus(); inp.select(); }
   });
-  function setEditing(on){
-    editing = on;
-    el('editRow').classList.toggle('hidden', !on);
-    el('editToggle').textContent = on ? '編集をやめる' : 'メンバー編集';
-    renderPlayers(); renderSummary();
-  }
 
   var toastTimer=null;
   function toast(msg){
